@@ -34,6 +34,7 @@
 #include "dprinter.h"
 #include "dr4kcpu.h"
 #include "dtime.h"
+#include "dvcan.h"
 #include "mem.h"
 
 /** This is necessary evil... */
@@ -61,7 +62,8 @@ static device_type_t const *const device_types[] = {
     &ddisk,
     &dtime,
     &dlcd,
-    &dcan
+    &dcan,
+    &dvcan
 };
 
 /* List of all devices */

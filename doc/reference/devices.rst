@@ -1020,6 +1020,68 @@ A simple driver to transmit a CAN frame:
 
 
 
+Virtual CAN node ``dvcan``
+--------------------------
+
+The ``dvcan`` device is a software-only CAN bus participant with no
+CPU-visible registers.  It is useful for testing bus communication without
+requiring a second CPU-driven controller.
+
+Three operating modes are available:
+
+``passive``
+   The node silently receives frames and counts them.
+``echo``
+   Every received frame is immediately retransmitted onto the bus.
+   Since the echo node is a different bus participant, the original sender
+   sees the echoed frame as an incoming RX frame.
+``periodic``
+   A fixed frame is transmitted at regular intervals (every *period*
+   ``step4k`` ticks, where one ``step4k`` tick equals 4096 simulation
+   cycles).
+
+Initialization parameters: ``bus`` ``[mode]`` ``[id data_lo dlc period]``
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``bus``
+   Name of the CAN bus to join.
+``mode``
+   Operating mode: ``passive`` (default), ``echo``, or ``periodic``.
+``id``
+   (periodic only) CAN frame ID for the periodic frame.
+``data_lo``
+   (periodic only) Low 32 bits of frame data.
+``dlc``
+   (periodic only) Data length code (0–8).
+``period``
+   (periodic only) Transmission interval in ``step4k`` ticks.
+
+Commands
+^^^^^^^^
+
+``help [cmd]``
+   Display a help text for the specified command or a list of available commands.
+``info``
+   Display node state (bus, mode, TX/RX counts).
+
+Examples
+^^^^^^^^
+
+Add an echo node that mirrors every frame back onto the bus:
+
+.. code:: msim
+
+   [msim] add dvcan echo0 default echo
+
+Add a virtual sensor that sends a frame every 10 ``step4k`` ticks:
+
+.. code:: msim
+
+   [msim] add dvcan sensor0 default periodic 0x200 0xDEAD0001 4 10
+
+
+
+
 CPU cycle counter ``dcycle``
 ----------------------------
 

@@ -917,6 +917,109 @@ Commands
 
 
 
+CAN controller ``dcan``
+-----------------------
+
+The ``dcan`` device emulates a simplified CAN (Controller Area Network)
+controller operating at the object layer.  Multiple ``dcan`` instances placed
+on the same named bus can exchange CAN frames.  Each controller has a single
+configurable mailbox that supports transmission and reception.
+
+Initialization parameters: ``address`` ``intno`` ``[bus]``
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``address``
+   Physical address of the register block (7 registers, 28 bytes).
+``intno``
+   Interrupt number asserted when a frame is received.
+``bus``
+   Name of the CAN bus to join (default: ``default``).
+
+Registers
+^^^^^^^^^
+
+.. csv-table:: ``dcan`` programming registers
+   :header: Offset, Size, Name, Operation, Description
+
+   "+0x00",4,MASTER,read/write,"Master control register.
+
+   - bit 0 (ENABLE): enable the controller
+   - bit 1 (RESET): reset the controller; clears all state
+   - bit 2 (INT_ENABLE): enable RX interrupt generation
+   - bit 3 (LOOPBACK): enable loopback mode (TX frames are also delivered to own RX queue)
+   "
+   "+0x04",4,STATUS,read,"Status register (write-1-to-clear).
+
+   - bit 0 (BUSY): controller is processing a reset
+   - bit 1 (ERROR): an error occurred
+   - bit 2 (INT_PENDING): interrupt is pending
+   - bit 3 (RX_AVAIL): one or more received frames are queued
+   - bit 4 (TX_DONE): last transmission completed successfully
+   "
+   ,,,write,"Writing a 1 to any bit clears it (W1C)."
+   "+0x08",4,MB_CONFIG,read/write,"Mailbox configuration.
+
+   - bit 0 (TX): mailbox is configured for transmission
+   - bit 1 (RX): mailbox is configured for reception
+   - bit 2 (ACTIVE): mailbox is active
+   "
+   "+0x0C",4,MB_DATA_LO,read,"In TX mode: returns the last written TX value.  In RX mode: dequeues the head frame from the RX queue and returns its low 4 data bytes."
+   ,,,write,"In TX mode with ACTIVE set: writing this register triggers frame transmission onto the bus."
+   "+0x10",4,MB_DATA_HI,read/write,"High 32 bits of frame data (bytes 4–7)."
+   "+0x14",4,MB_ID,read/write,"CAN frame identifier.  Standard 11-bit IDs use bits 10:0.  Set bit 31 (EFF) for 29-bit extended frames.  Set bit 30 (RTR) for remote transmission requests."
+   "+0x18",4,MB_DLC,read/write,"Data length code (0–8)."
+   "+0x1C",4,MB_FILTER,read/write,"RX ID filter value.  Only frames where ``(frame_id & MB_FMASK) == (MB_FILTER & MB_FMASK)`` are accepted into the RX queue."
+   "+0x20",4,MB_FMASK,read/write,"RX ID filter mask.  Each set bit selects a bit position that must match between the incoming frame ID and MB_FILTER.  Set to 0x7FF for exact 11-bit match, or 0 to accept all frames (default)."
+   "+0x24",4,MB_SELECT,read/write,"Active mailbox selector (0–3).  All mailbox register accesses (MB_CONFIG through MB_FMASK) operate on the selected mailbox.  Each mailbox has independent config, data, ID, DLC, filter, and RX queue.  Defaults to 0.  Writes of values >= 4 are ignored."
+
+Commands
+^^^^^^^^
+
+``help [cmd]``
+   Display a help text for the specified command or a list of available commands.
+``info``
+   Display controller configuration (address, interrupt, bus, register values).
+``stat``
+   Display transmission and reception statistics.
+
+Examples
+^^^^^^^^
+
+Add two CAN controllers on a shared bus:
+
+.. code:: msim
+
+   [msim] add dcan can0 0x91000000 1 default
+   [msim] add dcan can1 0x92000000 2 default
+
+A simple driver to transmit a CAN frame:
+
+.. code:: c
+
+   #define CAN_BASE    0x91000000
+   #define MASTER      (*(volatile uint32_t *)(CAN_BASE + 0x00))
+   #define STATUS      (*(volatile uint32_t *)(CAN_BASE + 0x04))
+   #define MB_CONFIG   (*(volatile uint32_t *)(CAN_BASE + 0x08))
+   #define MB_DATA_LO  (*(volatile uint32_t *)(CAN_BASE + 0x0C))
+   #define MB_ID       (*(volatile uint32_t *)(CAN_BASE + 0x14))
+   #define MB_DLC      (*(volatile uint32_t *)(CAN_BASE + 0x18))
+
+   /* Reset and enable */
+   MASTER = 0x02;                /* RESET */
+   while (STATUS & 0x01) {}      /* wait for BUSY to clear */
+   MASTER = 0x01;                /* ENABLE */
+
+   /* Configure for TX */
+   MB_CONFIG = 0x05;             /* TX | ACTIVE */
+
+   /* Send a frame */
+   MB_ID     = 0x1A5;            /* standard 11-bit ID */
+   MB_DLC    = 4;
+   MB_DATA_LO = 0xCAFEBABE;     /* triggers TX */
+
+
+
+
 CPU cycle counter ``dcycle``
 ----------------------------
 

@@ -33,6 +33,7 @@
 #include "dorder.h"
 #include "dprinter.h"
 #include "dr4kcpu.h"
+#include "dsocketcan.h"
 #include "dtime.h"
 #include "dvcan.h"
 #include "mem.h"
@@ -63,6 +64,7 @@ static device_type_t const *const device_types[] = {
     &dtime,
     &dlcd,
     &dcan,
+    &dsocketcan,
     &dvcan
 };
 

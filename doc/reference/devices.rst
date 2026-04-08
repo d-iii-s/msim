@@ -1020,6 +1020,56 @@ A simple driver to transmit a CAN frame:
 
 
 
+SocketCAN bridge ``dsocketcan``
+-------------------------------
+
+The ``dsocketcan`` device bridges an MSIM CAN bus with a Linux SocketCAN
+interface.  Frames received from the SocketCAN socket are forwarded onto
+the MSIM bus; frames received from the MSIM bus are written to the socket.
+This enables communication with external CAN tools (``candump``,
+``cansend``, ``can-utils``) or real CAN hardware via a Linux host.
+
+This device is only available on Linux and requires non-deterministic mode
+(``-n`` flag or ``set nondet true``).
+
+Initialization parameters: ``interface`` ``[bus]``
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``interface``
+   Name of the SocketCAN network interface (e.g. ``vcan0``, ``can0``).
+``bus``
+   Name of the MSIM CAN bus to join (default: ``default``).
+
+Commands
+^^^^^^^^
+
+``help [cmd]``
+   Display a help text for the specified command or a list of available commands.
+``info``
+   Display bridge configuration (interface, bus, socket status).
+
+Examples
+^^^^^^^^
+
+Set up a virtual CAN interface on the Linux host and bridge it into MSIM:
+
+.. code:: bash
+
+   # On the Linux host:
+   sudo ip link add dev vcan0 type vcan
+   sudo ip link set up vcan0
+
+.. code:: msim
+
+   [msim] set nondet true
+   [msim] add dsocketcan bridge0 vcan0 default
+
+Now ``cansend vcan0 1A5#CAFEBABE`` from the host will deliver the frame
+to all ``dcan`` controllers on the ``default`` bus inside MSIM.
+
+
+
+
 Virtual CAN node ``dvcan``
 --------------------------
 
@@ -1080,6 +1130,298 @@ Add a virtual sensor that sends a frame every 10 ``step4k`` ticks:
    [msim] add dvcan sensor0 default periodic 0x200 0xDEAD0001 4 10
 
 
+
+
+SocketCAN Integration Guide
+---------------------------
+
+This guide explains how to connect MSIM's internal CAN bus to the Linux
+SocketCAN subsystem so that frames can be exchanged with external tools
+and real CAN hardware.
+
+Overview
+^^^^^^^^
+
+The ``dsocketcan`` device creates a bidirectional bridge between an MSIM
+CAN bus and a Linux network interface of type ``can`` or ``vcan``.
+
+.. code::
+
+   ┌────────────────────────────┐
+   │         MSIM               │
+   │  dcan ─┐                   │
+   │  dcan ─┤── CAN bus ──────── dsocketcan ── Linux SocketCAN interface
+   │  dvcan ─┘                  │
+   └────────────────────────────┘
+
+The bridge is non-deterministic by nature (it reads from a real network
+socket), so MSIM must be started with the ``-n`` flag or the
+``set nondet true`` command.
+
+Prerequisites
+^^^^^^^^^^^^^
+
+The following Linux kernel modules and user-space tools must be available:
+
+* ``vcan`` kernel module (for virtual CAN) or a physical CAN adapter
+* ``iproute2`` (``ip link`` command)
+* ``can-utils`` package (``cansend``, ``candump``, ``cangen``)
+
+Virtual CAN (vcan) setup
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+Virtual CAN interfaces exist entirely in software and require no hardware.
+They are ideal for development and testing.
+
+.. code:: bash
+
+   # Load the vcan kernel module
+   sudo modprobe vcan
+
+   # Create and bring up a virtual interface
+   sudo ip link add dev vcan0 type vcan
+   sudo ip link set up vcan0
+
+   # Verify (optional)
+   ip link show vcan0
+
+To remove the interface when done:
+
+.. code:: bash
+
+   sudo ip link delete vcan0
+
+Connecting MSIM to vcan0
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Add the bridge device to ``msim.conf`` (or at the MSIM prompt):
+
+.. code:: msim
+
+   set nondet true
+   add dsocketcan bridge0 vcan0 default
+
+Or from the MSIM interactive prompt after starting MSIM with ``-i -n``:
+
+.. code:: bash
+
+   msim -i -n
+
+.. code:: msim
+
+   [msim] add dsocketcan bridge0 vcan0 default
+
+Sending frames from the Linux host into MSIM
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Use ``cansend`` from the ``can-utils`` package:
+
+.. code:: bash
+
+   # Standard frame: ID=0x1A5, DLC=4, data=CA FE BA BE
+   cansend vcan0 1A5#CAFEBABE
+
+   # Extended frame (EFF): use the 29-bit ID with '#' notation
+   cansend vcan0 1ABCDEF0#DEADBEEF
+
+The frame appears on the MSIM ``default`` bus and is received by any
+``dcan`` or ``dvcan`` controller registered on that bus.
+
+Monitoring MSIM frames on the Linux host
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. code:: bash
+
+   # Show all frames passing through vcan0
+   candump vcan0
+
+   # Continuous frame generator (stress test)
+   cangen vcan0 -I 100 -L 4 -D FFFFFFFF
+
+Connecting to real CAN hardware
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Replace ``vcan0`` with the actual interface name, e.g. ``can0``:
+
+.. code:: bash
+
+   # Configure a PEAK USB adapter at 500 kbit/s
+   sudo ip link set can0 type can bitrate 500000
+   sudo ip link set up can0
+
+.. code:: msim
+
+   set nondet true
+   add dsocketcan bridge0 can0 default
+
+The same ``cansend`` / ``candump`` workflow applies.  Frames sent from
+MSIM appear on the physical CAN bus and vice-versa.
+
+Full example: MSIM ↔ vcan0 with a dcan receiver
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+1. Prepare the host:
+
+   .. code:: bash
+
+      sudo modprobe vcan
+      sudo ip link add dev vcan0 type vcan
+      sudo ip link set up vcan0
+
+2. Add to ``msim.conf``:
+
+   .. code:: msim
+
+      set nondet true
+      add dcan can0 0x91000000 1 default
+      add dsocketcan bridge0 vcan0 default
+
+3. In the demo-os kernel, configure ``can0`` in receive mode and poll
+   ``STATUS_RX_AVAIL``.
+
+4. From the Linux host:
+
+   .. code:: bash
+
+      cansend vcan0 042#DEADBEEF
+
+5. The kernel reads frame ID=0x42, data=0xDEADBEEF from ``can0``.
+
+
+CAN Bus Troubleshooting Guide
+------------------------------
+
+This section covers common problems encountered when using the MSIM CAN
+bus emulation and how to resolve them.
+
+No frames received (STATUS_RX_AVAIL never set)
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+**Symptom:** The kernel polls ``STATUS_RX_AVAIL`` but it never becomes 1.
+
+**Possible causes and fixes:**
+
+1. *Controller not enabled.*  The ``MASTER`` register must have bit 0
+   (``MASTER_ENABLE``) set before frames can be received.  Always write
+   ``MASTER_ENABLE`` after reset:
+
+   .. code:: c
+
+      can_wreg(&can0, CAN_REG_MASTER, MASTER_RESET);
+      can_wreg(&can0, CAN_REG_MASTER, MASTER_ENABLE);
+
+2. *No active RX mailbox.*  At least one mailbox must have
+   ``MB_CONFIG_RX | MB_CONFIG_ACTIVE`` set.  In the multi-mailbox model,
+   configure the desired mailbox before selecting a different one:
+
+   .. code:: c
+
+      can_dev_configure_rx(&can0);   /* MB_CONFIG = RX | ACTIVE */
+
+3. *Filter mismatch.*  If ``MB_FILTER`` and ``MB_FMASK`` are set, only
+   frames whose ID satisfies ``(id & mask) == (filter & mask)`` are
+   accepted.  Check with ``can0 info`` at the MSIM prompt.
+
+4. *Sender not on the same bus.*  Verify that all ``dcan`` and ``dvcan``
+   devices use the same bus name in ``msim.conf``.
+
+5. *Wrong address.*  The base address in the kernel must match the one
+   in ``msim.conf``.  Cross-check ``add dcan can0 0x91000000 ...`` with
+   ``#define CAN0_BASE 0x91000000U``.
+
+Frames arrive but data is wrong
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+**Symptom:** ``STATUS_RX_AVAIL`` is set and ``MB_ID`` is correct, but
+``MB_DATA`` returns unexpected bytes.
+
+**Possible causes and fixes:**
+
+1. *TX vs RX mailbox.*  Reading ``MB_DATA`` from a TX-configured mailbox
+   returns the last value written for transmission, not a received frame.
+   Use separate mailboxes for TX and RX, or read only from an RX mailbox.
+
+2. *Data endianness.*  ``MB_DATA_LO`` holds bytes 0–3 packed
+   little-endian: ``data[0] | (data[1]<<8) | (data[2]<<16) | (data[3]<<24)``.
+   The high word is in ``MB_DATA_HI`` (offset +0x10).
+
+3. *DLC too small.*  If the sender set DLC < 4, bytes beyond DLC are
+   undefined.  Check ``MB_DLC`` after receiving.
+
+TX_DONE never set
+^^^^^^^^^^^^^^^^^
+
+**Symptom:** Polling ``STATUS_TX_DONE`` (bit 4) never returns 1.
+
+**Fix:** ``STATUS_TX_DONE`` is only set when MB_CONFIG has
+``MB_CONFIG_TX | MB_CONFIG_ACTIVE`` and a frame is sent.  Ensure the
+mailbox is in TX mode:
+
+.. code:: c
+
+   can_dev_configure_tx(&can0);
+   can_dev_send(&can0, id, dlc, data);
+   /* Wait for STATUS_TX_DONE */
+   while (!can_dev_tx_done(&can0)) ;
+   can_dev_clear_tx_done(&can0);   /* W1C */
+
+SocketCAN bridge drops frames
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+**Symptom:** Frames sent from the Linux host do not appear inside MSIM,
+or MSIM frames do not appear with ``candump``.
+
+**Possible causes and fixes:**
+
+1. *Missing ``set nondet true``.*  The ``dsocketcan`` device uses a
+   blocking socket read that is incompatible with deterministic mode.
+   Start MSIM with ``-n`` or run ``set nondet true`` before adding the
+   bridge.
+
+2. *Interface is down.*  Run ``ip link show vcan0`` and check the state.
+   Bring it up with ``sudo ip link set up vcan0``.
+
+3. *Wrong interface name.*  The name passed to ``add dsocketcan`` must
+   exactly match the interface (e.g. ``vcan0``, not ``vcan``).
+
+4. *Permission denied.*  SocketCAN sockets require the user to have
+   ``CAP_NET_RAW`` capability or the interface must be accessible.  Try
+   running MSIM with ``sudo`` for testing, or adjust udev rules.
+
+Loopback test fails (no frame received after TX)
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+**Symptom:** In loopback mode the kernel sends a frame but STATUS never
+shows RX_AVAIL.
+
+**Fix:** Loopback requires ``MASTER_LOOPBACK`` (bit 2) set alongside
+``MASTER_ENABLE``.  After ``can_dev_reset(&can0, true)``, the mailbox
+must also be in TX mode:
+
+.. code:: c
+
+   can_dev_reset(&can0, true);        /* MASTER_ENABLE | MASTER_LOOPBACK */
+   can_dev_configure_tx(&can0);       /* MB_CONFIG = TX | ACTIVE */
+   can_dev_send(&can0, 0x42, 4, 0);   /* triggers loopback → RX */
+
+Interactive debugging with MSIM commands
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+All CAN devices expose commands for live inspection:
+
+.. code:: msim
+
+   [msim] can0 info       # mailbox states, filter, queue depth
+   [msim] can0 stat       # TX/RX frame counters, bus statistics
+   [msim] dvcan0 log      # toggle per-frame logging (TX and RX)
+   [msim] dvcan0 send 0x100 0xDEADBEEF 4   # inject a frame interactively
+
+Step the simulation one tick and re-inspect:
+
+.. code:: msim
+
+   [msim] step            # advance by one instruction
+   [msim] can0 info
 
 
 CPU cycle counter ``dcycle``

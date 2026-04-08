@@ -38,6 +38,7 @@ MSIM_SOURCES_COMMON = \
 	device/can_bus.c \
 	device/dcan.c \
 	device/dvcan.c \
+	device/dsocketcan.c \
 	device/device.c \
 	arch/win32/mmap.c \
 	arch/win32/stdin.c \

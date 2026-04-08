@@ -35,6 +35,7 @@ MSIM_SOURCES_COMMON = \
 	device/dorder.c \
 	device/dprinter.c \
 	device/dtime.c \
+	device/can_bus.c \
 	device/device.c \
 	arch/win32/mmap.c \
 	arch/win32/stdin.c \

@@ -1,0 +1,4 @@
+<msim> Error in msim.conf on line 1:
+Interrupt number out of range 0..6
+<msim> Fault in msim.conf on line 1:
+Error in configuration file

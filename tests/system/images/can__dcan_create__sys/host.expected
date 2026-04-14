@@ -1,0 +1,10 @@
+CAN controller "can0" at 0x10001000 intr 1 node_id 1 bus "default"
+[  name  ] [  type  ] [ parameters...
+can0       dcan       [address    ] [int] [bus       ] [master] [status] [mb_sel]
+  0x10001000 1     default     00000000 00000000       0
+
+  [mb] [config] [id      ] [dlc] [filter  ] [fmask   ] [rx_q]
+  *0   000000  0000000000    0  0000000000 0000000000     0
+   1   000000  0000000000    0  0000000000 0000000000     0
+   2   000000  0000000000    0  0000000000 0000000000     0
+   3   000000  0000000000    0  0000000000 0000000000     0

@@ -33,6 +33,38 @@ load "common"
     msim_run_code "images/basic__tracing__riscv32"
 }
 
+@test "SYSTEM: can/dcan-create" {
+     msim_run_sys "images/can__dcan_create__sys"
+}
+
+@test "SYSTEM: can/dcan-custom-bus" {
+     msim_run_sys "images/can__dcan_custom_bus__sys"
+}
+
+@test "SYSTEM: can/dcan-interrupt-out-of-range" {
+     exit_success=false msim_run_sys "images/can__dcan_interrupt_out_of_range__sys"
+}
+
+@test "SYSTEM: can/dcan-missing-address" {
+     exit_success=false msim_run_sys "images/can__dcan_missing_address__sys"
+}
+
+@test "SYSTEM: can/dcan-missing-interrupt" {
+     exit_success=false msim_run_sys "images/can__dcan_missing_interrupt__sys"
+}
+
+@test "SYSTEM: can/dcan-separate-buses" {
+     msim_run_sys "images/can__dcan_separate_buses__sys"
+}
+
+@test "SYSTEM: can/dcan-shared-bus" {
+     msim_run_sys "images/can__dcan_shared_bus__sys"
+}
+
+@test "MIPS 32: can/loopback" {
+    msim_run_code "images/can__loopback__mips32"
+}
+
 @test "MIPS 32: dnomem/break" {
     msim_run_code "images/dnomem__break__mips32"
 }

@@ -61,6 +61,22 @@ load "common"
      msim_run_sys "images/can__dcan_shared_bus__sys"
 }
 
+@test "SYSTEM: can/dvcan-echo" {
+     msim_run_sys "images/can__dvcan_echo__sys"
+}
+
+@test "SYSTEM: can/dvcan-passive" {
+     msim_run_sys "images/can__dvcan_passive__sys"
+}
+
+@test "SYSTEM: can/dvcan-periodic" {
+     msim_run_sys "images/can__dvcan_periodic__sys"
+}
+
+@test "SYSTEM: can/dvcan-unknown-mode" {
+     exit_success=false msim_run_sys "images/can__dvcan_unknown_mode__sys"
+}
+
 @test "MIPS 32: can/loopback" {
     msim_run_code "images/can__loopback__mips32"
 }

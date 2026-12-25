@@ -30,6 +30,11 @@ deindent() {
     python3 -c 'import sys,textwrap; print(textwrap.dedent(sys.stdin.read()).strip())'
 }
 
+time_ms() {
+    # The 'date' command does not print milliseconds correctly on all systems (such as Ubuntu 26.04).
+    python3 -c 'import time; print(time.monotonic_ns() // 1000000)'
+}
+
 show_string_diff() {
     echo "-- Difference (- expected, + actual)"
     diff -ud <( printf '%s\n' "$1" ) <( printf '%s\n' "$2" )
@@ -158,7 +163,18 @@ msim_run_code() {
         commands="$test_dir/msim.commands"
     fi
 
+    local start_ms=""
+    if [ -n "${min_time_ms:-}" ]; then
+        start_ms="$( time_ms )"
+    fi
+
     run bash -c "cd '$MSIM_TEST_TMPDIR' && '$MSIM' $* <'$commands'"
+
+    local elapsed_ms=""
+    if [ -n "${min_time_ms:-}" ]; then
+        elapsed_ms="$(( $( time_ms ) - start_ms ))"
+    fi
+
     {
         echo
         echo "# MSIM output (stdout and stderr interleaved)"
@@ -167,6 +183,10 @@ msim_run_code() {
 
     if [ "$status" -ne 0 ]; then
         fail "MSIM failed with exit code $status."
+    fi
+
+    if [ -n "${min_time_ms:-}" ] && [ "$elapsed_ms" -lt "$min_time_ms" ]; then
+        fail "MSIM took only $elapsed_ms ms, expected at least $min_time_ms ms."
     fi
 
     output="$( echo "$output" | sed 's#^\[msim\] $#[msim]#' )"

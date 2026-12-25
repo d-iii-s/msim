@@ -91,6 +91,9 @@ name = some/other-name
 - `exit_code` — the exit code MSIM is expected to terminate with
   (default `0`). Any non-zero value flips the generated BATS test to
   expect failure (see `msim_run_sys`/`exit_success` below).
+- `min_time_ms` — the minimum run time of MSIM in milliseconds in a test with
+  guest code (default `0`, not checked). There is no option for the maximum
+  time, because a busy host can slow down any test.
 - `name` — overrides the test's display/target name (defaults to the
   `<category>/<case>` path).
 

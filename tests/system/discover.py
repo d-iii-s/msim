@@ -43,6 +43,7 @@ class TestCase:
         self.internal_name = name
         self.msim_conf = None
         self.msim_conf_appended = None
+        self.msim_commands = None
         self.exit_code = 0
         self.bootloader_asm = None
         self.bootloader_lds = None
@@ -87,6 +88,9 @@ class TestCase:
     def get_msim_appended_conf(self):
         return self.msim_conf_appended
 
+    def get_msim_commands(self):
+        return self.msim_commands
+
     def get_bootloader_asm(self):
         return self.bootloader_asm
 
@@ -123,6 +127,9 @@ class TestCase:
     def set_msim_conf(self, path, appended=[]):
         self.msim_conf = path
         self.msim_conf_appended = appended
+
+    def set_msim_commands(self, path):
+        self.msim_commands = path
 
     def set_bootloader(self, asm, lds):
         self.bootloader_asm = asm
@@ -207,6 +214,9 @@ def resolve_extra(base_path, name, arch):
 
 def discover_extras(test, base_path, arch):
     conf_files = [test.get_msim_conf()] + test.get_msim_appended_conf()
+    if test.get_msim_commands() is not None:
+        conf_files.append(test.get_msim_commands())
+
     resolved = [resolve_extra(base_path, name, arch) for name in sorted(referenced_bin_names(conf_files))]
     test.set_extra_asm([i[1:] for i in resolved if i[0] == "asm"])
     test.set_extra_data([i[1:] for i in resolved if i[0] == "data"])
@@ -238,6 +248,9 @@ def discover_msim_conf(test, base_path, test_type, arch):
             ),
             [i for i in appended_files if i is not None]
     )
+    commands_file = base_path.joinpath("msim.commands")
+    if commands_file.exists():
+        test.set_msim_commands(commands_file)
 
 
 def print_makefile(tests, output):
@@ -277,6 +290,13 @@ def print_makefile(tests, output):
                 [test.get_msim_conf()] + test.get_msim_appended_conf(),
                 "cat $^ > $@" + ("; echo quit >> $@" if test.get_arch() == "sys" else "")
         )
+        if test.get_msim_commands() is not None:
+            subtarget(
+                    "msim.commands",
+                    [test.get_msim_commands()],
+                    "cat < $< > $@"
+            )
+
         subtarget(
                 "guest.expected",
                 [test.get_guest_expected()],

@@ -2706,6 +2706,10 @@ ac_compiler_gnu=$ac_cv_c_compiler_gnu
 
 
 
+# Without a value, AC_PROG_CC would set CFLAGS to "-g -O2", which would
+# override the -O3 below.
+: ${CFLAGS=""}
+
 
 
 

@@ -20,6 +20,7 @@
 #include "env.h"
 #include "fault.h"
 #include "parser.h"
+#include "speed.h"
 #include "utils.h"
 
 /*
@@ -144,6 +145,15 @@ const env_t global_env[] = {
             vt_uint,
             NULL,
             NULL },
+    { "clock_hz",
+            "Limit of the simulation speed in cycles per second",
+            "The maximum number of cycles simulated per second of real "
+            "time, for example 40000000 for a processor with a 40 MHz "
+            "clock. The simulation can run slower if the host is not fast "
+            "enough. The value 0 means no limit.",
+            vt_uint,
+            &machine_clock_hz,
+            set_clock_hz },
     { "disassembling",
             "Disassembling features",
             NULL,

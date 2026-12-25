@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 * Tests: add `msim.commands` for interactive changes (see #120, @lbulej)
+* Add the `clock_hz` variable to limit the simulation speed, for example to the clock rate of real hardware (see #122, @lbulej)
 
 ### Changed
 

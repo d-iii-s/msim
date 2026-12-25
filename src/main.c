@@ -34,6 +34,7 @@
 #include "fault.h"
 #include "input.h"
 #include "parser.h"
+#include "speed.h"
 #include "text.h"
 #include "utils.h"
 
@@ -314,7 +315,15 @@ static void dap_startup(void)
     }
 }
 
-/** Run 4096 machine cycles
+/** Return the number of machine steps, used as the number of cycles by default
+ *
+ */
+static uint64_t machine_get_steps(void *data)
+{
+    return steps;
+}
+
+/** Run one machine cycle
  *
  */
 static void machine_step(void)
@@ -326,9 +335,11 @@ static void machine_step(void)
     steps++;
 
     /* Every 4096th cycle execute
-       the step4k device functions */
+       the step4k device functions
+       and limit the simulation speed */
     if ((steps % 4096) == 0) {
         dev_step4k_all();
+        limit_speed();
     }
 }
 
@@ -434,6 +445,8 @@ int main(int argc, char *args[])
     /*
      * Initialization
      */
+
+    speed_limiter_set_counter(machine_get_steps, NULL);
 
     r4k_debug_init();
     rv32_debug_init();

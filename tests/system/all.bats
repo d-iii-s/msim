@@ -5,6 +5,10 @@
 load "common"
 
 
+@test "RISC-V 32: basic/clock-hz" {
+    min_time_ms=480 msim_run_code "images/basic__clock_hz__riscv32"
+}
+
 @test "SYSTEM: basic/duplicate-device-name" {
      exit_success=false msim_run_sys "images/basic__duplicate_device_name__sys"
 }

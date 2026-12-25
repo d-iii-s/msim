@@ -11,6 +11,7 @@ MSIM_SOURCES_COMMON = \
 	list.c \
 	input.c \
 	physmem.c \
+	speed.c \
 	debug/debug.c \
 	debug/gdb.c \
 	debug/breakpoint.c \

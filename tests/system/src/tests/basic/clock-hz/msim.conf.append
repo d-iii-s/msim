@@ -1,0 +1,2 @@
+set clock_hz = 2000000
+step 1000000

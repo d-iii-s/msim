@@ -74,11 +74,13 @@ typedef struct device {
 
     /** Item in the list of devices with a step function. */
     item_t step_item;
+
+    /** Item in the list of devices with a step4k function. */
+    item_t step4k_item;
 } device_t;
 
 typedef enum {
     DEVICE_FILTER_ALL,
-    DEVICE_FILTER_STEP4K,
     DEVICE_FILTER_MEMORY,
     DEVICE_FILTER_R4K_PROCESSOR,
     DEVICE_FILTER_RV_PROCESSOR,
@@ -112,6 +114,7 @@ extern size_t dev_count_by_partial_name(const char *prefix_name,
 
 extern bool dev_next(device_t **dev, device_filter_t filter);
 extern void dev_step_all(void);
+extern void dev_step4k_all(void);
 
 /*
  * General utilities

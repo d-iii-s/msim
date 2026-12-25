@@ -328,10 +328,7 @@ static void machine_step(void)
     /* Every 4096th cycle execute
        the step4k device functions */
     if ((steps % 4096) == 0) {
-        device_t *dev = NULL;
-        while (dev_next(&dev, DEVICE_FILTER_STEP4K)) {
-            dev->type->step4k(dev);
-        }
+        dev_step4k_all();
     }
 }
 

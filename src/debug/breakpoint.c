@@ -47,6 +47,13 @@
 
 list_t physmem_breakpoints = LIST_INITIALIZER;
 
+/** Number of code breakpoints of all processors
+ *
+ * Allows skipping the search for processors with breakpoints, which would
+ * otherwise slow down every machine cycle.
+ */
+static size_t code_breakpoint_count = 0;
+
 /************************************************************************/
 /* Memory breakpoints                                                   */
 /************************************************************************/
@@ -218,7 +225,25 @@ breakpoint_t *breakpoint_init(ptr64_t address, breakpoint_kind_t kind)
     breakpoint->hits = 0;
     breakpoint->kind = kind;
 
+    code_breakpoint_count++;
+
     return breakpoint;
+}
+
+/** Free a code breakpoint
+ *
+ * The breakpoint must be removed from the list of the processor first.
+ *
+ * @param breakpoint Breakpoint structure allocated by breakpoint_init().
+ *
+ */
+void breakpoint_free(breakpoint_t *breakpoint)
+{
+    ASSERT(breakpoint != NULL);
+    ASSERT(code_breakpoint_count > 0);
+
+    code_breakpoint_count--;
+    safe_free(breakpoint);
 }
 
 /** Fires given breakpoint
@@ -309,6 +334,10 @@ breakpoint_t *breakpoint_find_by_address(list_t breakpoints,
  */
 bool breakpoint_check_for_code_breakpoints(void)
 {
+    if (code_breakpoint_count == 0) {
+        return false;
+    }
+
     bool hit = false;
     device_t *dev = NULL;
 

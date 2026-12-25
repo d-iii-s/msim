@@ -331,7 +331,7 @@ static bool dr4kcpu_br(token_t *parm, device_t *dev)
     {
         if (bp->pc.ptr == addr) {
             list_remove(&cpu->bps, &bp->item);
-            safe_free(bp);
+            breakpoint_free(bp);
             fnd = true;
             break;
         }

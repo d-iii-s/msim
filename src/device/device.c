@@ -160,11 +160,11 @@ static bool dev_match_to_filter(device_t *device, device_filter_t filter)
     case DEVICE_FILTER_STEP4K:
         return device->type->step4k != NULL;
     case DEVICE_FILTER_MEMORY:
-        return (strcmp(device->type->name, "rom") == 0) || (strcmp(device->type->name, "rwm") == 0);
+        return device->type == &drom || device->type == &drwm;
     case DEVICE_FILTER_R4K_PROCESSOR:
-        return (strcmp(device->type->name, "dr4kcpu") == 0);
+        return device->type == &dr4kcpu;
     case DEVICE_FILTER_RV_PROCESSOR:
-        return (strcmp(device->type->name, "drvcpu") == 0);
+        return device->type == &drvcpu;
     default:
         die(ERR_INTERN, "Unexpected device filter");
     }

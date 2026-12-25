@@ -93,7 +93,8 @@ void physmem_unwire(physmem_area_t *area)
         ptr36_t addr = FRAME2ADDR(area->start + pfn);
 
         /* 1st level frame table */
-        ftl1_t *ftl1 = ftl0[(addr >> FTL1_SHIFT) & FTL1_MASK];
+        ftl1_t **ftl1_ref = &ftl0[(addr >> FTL1_SHIFT) & FTL1_MASK];
+        ftl1_t *ftl1 = *ftl1_ref;
         ASSERT(ftl1 != NULL);
 
         /* 2nd level frame table */
@@ -114,7 +115,8 @@ void physmem_unwire(physmem_area_t *area)
         }
 
         if (ftl1_empty) {
-            safe_free(ftl1);
+            /* Clear the pointer in ftl0, otherwise the next access would use the freed table */
+            safe_free(*ftl1_ref);
         }
     }
 }

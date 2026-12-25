@@ -71,11 +71,13 @@ typedef struct device {
                      Must be unique. */
     void *data; /**< Device specific pointer where
                      internal data are stored. */
+
+    /** Item in the list of devices with a step function. */
+    item_t step_item;
 } device_t;
 
 typedef enum {
     DEVICE_FILTER_ALL,
-    DEVICE_FILTER_STEP,
     DEVICE_FILTER_STEP4K,
     DEVICE_FILTER_MEMORY,
     DEVICE_FILTER_R4K_PROCESSOR,
@@ -109,6 +111,7 @@ extern size_t dev_count_by_partial_name(const char *prefix_name,
         device_t **device);
 
 extern bool dev_next(device_t **dev, device_filter_t filter);
+extern void dev_step_all(void);
 
 /*
  * General utilities

@@ -120,6 +120,7 @@ alloc_device(char const *const type_string, char const *const device_name)
     dev->type = device_type;
     dev->name = safe_strdup(device_name);
     dev->data = NULL;
+    item_init(&dev->step_item);
     item_init(&dev->item);
 
     return dev;
@@ -135,9 +136,26 @@ void free_device(device_t *dev)
     safe_free(dev);
 }
 
+/* Devices with a step function, in the order of device_list. Searching
+   device_list in every machine cycle would slow down the simulation. */
+static list_t step_devices = LIST_INITIALIZER;
+
 void add_device(device_t *dev)
 {
     list_append(&device_list, &dev->item);
+
+    if (dev->type->step != NULL) {
+        list_append(&step_devices, &dev->step_item);
+    }
+}
+
+/** Call the step function of all devices that implement it */
+void dev_step_all(void)
+{
+    list_foreach(step_devices, device_t, step_item, dev)
+    {
+        dev->type->step(dev);
+    }
 }
 
 /** Test device according to the given filter condition.
@@ -155,8 +173,6 @@ static bool dev_match_to_filter(device_t *device, device_filter_t filter)
     switch (filter) {
     case DEVICE_FILTER_ALL:
         return true;
-    case DEVICE_FILTER_STEP:
-        return device->type->step != NULL;
     case DEVICE_FILTER_STEP4K:
         return device->type->step4k != NULL;
     case DEVICE_FILTER_MEMORY:
@@ -329,6 +345,10 @@ device_t *dev_by_name(const char *searched_name)
 void dev_remove(device_t *device)
 {
     list_remove(&device_list, &device->item);
+
+    if (device->type->step != NULL) {
+        list_remove(&step_devices, &device->step_item);
+    }
 }
 
 /** Generic help generation

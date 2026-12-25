@@ -320,10 +320,7 @@ static void dap_startup(void)
 static void machine_step(void)
 {
     /* Execute device cycles */
-    device_t *dev = NULL;
-    while (dev_next(&dev, DEVICE_FILTER_STEP)) {
-        dev->type->step(dev);
-    }
+    dev_step_all();
 
     /* Increase machine cycle counter */
     steps++;
@@ -331,7 +328,7 @@ static void machine_step(void)
     /* Every 4096th cycle execute
        the step4k device functions */
     if ((steps % 4096) == 0) {
-        dev = NULL;
+        device_t *dev = NULL;
         while (dev_next(&dev, DEVICE_FILTER_STEP4K)) {
             dev->type->step4k(dev);
         }

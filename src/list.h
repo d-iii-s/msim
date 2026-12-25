@@ -54,6 +54,31 @@ typedef struct item {
             (member) != NULL; \
             (member) = (type *) (member)->item.next)
 
+/** Get the structure that contains the given item as the given member */
+#define list_item(item, type, member) \
+    ((type *) ((char *) (item) - offsetof(type, member)))
+
+/** Get the structure that contains the given item, or NULL if there is no item */
+#define list_item_or_null(item, type, member) \
+    ((item) != NULL ? list_item(item, type, member) : NULL)
+
+/** Iterate over the structures in a list
+ *
+ * Unlike for_each, the item can be any member of the structure, which allows
+ * structures to be in more than one list.
+ *
+ * @param list     The list to iterate over.
+ * @param type     Type of the structures in the list.
+ * @param member   Name of the member with the item for this list.
+ * @param iterator Name of the variable for the current structure, which is
+ *                 declared by the macro.
+ *
+ */
+#define list_foreach(list, type, member, iterator) \
+    for (type *iterator = list_item_or_null((list).head, type, member); \
+            iterator != NULL; \
+            iterator = list_item_or_null(iterator->member.next, type, member))
+
 #define is_empty(list) ((list)->head == NULL && (list)->tail == NULL)
 
 extern void list_init(list_t *);

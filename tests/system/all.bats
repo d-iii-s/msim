@@ -161,6 +161,14 @@ load "common"
     msim_run_code "images/riscv32__ops__riscv32"
 }
 
+@test "RISC-V 32: riscv32/performance-counters" {
+    msim_run_code "images/riscv32__performance_counters__riscv32"
+}
+
+@test "RISC-V 32: riscv32/performance-counters-rv64" {
+    msim_run_code "images/riscv32__performance_counters_rv64__riscv32"
+}
+
 @test "RISC-V 32: riscv32/scyclecmp" {
     msim_run_code "images/riscv32__scyclecmp__riscv32"
 }

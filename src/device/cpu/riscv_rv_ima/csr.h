@@ -399,6 +399,13 @@ typedef struct {
     /* Event selectors */
     uxlen_t hpmevents[HPM_COUNT];
 
+    /*
+     * The counters that count some event and are not inhibited, with the same bits as in
+     * mcountinhibit. Computed when writing the event selectors and mcountinhibit, so that a
+     * processor step goes only through these counters.
+     */
+    uint32_t hpm_active;
+
     /* Machine-level registers */
 
     /* information */

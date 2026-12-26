@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Rework and unify test layout, both unit- and system-tests (see #113, @vhotspur)
 * API: amount of peripheral types is computed automatically (see #120, @lbulej)
 * Speed up the simulation by not searching the list of devices in every cycle (see #122, @lbulej)
+* Speed up the simulation of RISC-V processors by updating only the performance counters in use (see #122, @lbulej)
 * Compile with `-O3` by default (see #122, @lbulej)
 
 

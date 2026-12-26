@@ -77,6 +77,10 @@ load "common"
     msim_run_code "images/mips32__dval__mips32"
 }
 
+@test "MIPS 32: mips32/fetch-outside-memory" {
+    msim_run_code "images/mips32__fetch_outside_memory__mips32"
+}
+
 @test "MIPS 32: regdump/after-boot" {
     msim_run_code "images/regdump__after_boot__mips32"
 }

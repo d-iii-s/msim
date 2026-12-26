@@ -592,4 +592,50 @@ PCUT_TEST(lui_decode)
     PCUT_ASSERT_EQUALS(rv_lui_instr, rv_instr_decode(instr));
 }
 
+/****************
+ * Lookup table *
+ ****************/
+
+#include "../../src/device/cpu/riscv_rv_ima/instr_table.c"
+
+PCUT_TEST(table_agrees_with_decoder)
+{
+    instr_table_init();
+
+    // Values of the fields that are not in the table index. The values of rs2 from 1 to 5
+    // select privileged instructions.
+    static rv_instr_t const others[] = {
+        { .r = { .rd = 0, .rs1 = 0, .rs2 = 0 } },
+        { .r = { .rd = 31, .rs1 = 31, .rs2 = 31 } },
+        { .r = { .rd = 21, .rs1 = 10, .rs2 = 10 } },
+        { .r = { .rs2 = 1 } },
+        { .r = { .rs2 = 2 } },
+        { .r = { .rs2 = 3 } },
+        { .r = { .rs2 = 4 } },
+        { .r = { .rs2 = 5 } },
+    };
+
+    // Include opcodes without the fixed bits, which are not in the table
+    unsigned int const all_opcode_count = OPCODE_COUNT << OPCODE_FIXED_BITS;
+
+    for (unsigned int funct7 = 0; funct7 < FUNCT7_COUNT; funct7++) {
+        for (unsigned int funct3 = 0; funct3 < FUNCT3_COUNT; funct3++) {
+            for (unsigned int opcode = 0; opcode < all_opcode_count; opcode++) {
+                for (size_t i = 0; i < sizeof(others) / sizeof(others[0]); i++) {
+                    rv_instr_t instr = others[i];
+                    instr.r.funct7 = funct7;
+                    instr.r.funct3 = funct3;
+                    instr.r.opcode = opcode;
+
+                    rv_instr_func_t func = instr_table_get(instr);
+
+                    if (func != decode_and_execute) {
+                        PCUT_ASSERT_EQUALS(rv_instr_decode(instr), func);
+                    }
+                }
+            }
+        }
+    }
+}
+
 PCUT_EXPORT(instruction_decoding);

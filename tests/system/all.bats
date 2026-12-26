@@ -129,6 +129,14 @@ load "common"
     msim_run_code "images/riscv32__exc_simple__riscv32"
 }
 
+@test "RISC-V 32: riscv32/fetch-outside-memory" {
+    msim_run_code "images/riscv32__fetch_outside_memory__riscv32"
+}
+
+@test "RISC-V 32: riscv32/fetch-outside-memory-rv64" {
+    msim_run_code "images/riscv32__fetch_outside_memory_rv64__riscv32"
+}
+
 @test "RISC-V 32: riscv32/jumps" {
     msim_run_code "images/riscv32__jumps__riscv32"
 }

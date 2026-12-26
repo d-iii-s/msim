@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Clarify documentation about DMA register in `ddisk` (@vhotspur)
 * Return the current time when reading `dtime` using a 64-bit access (see #120, @lbulej)
 * Fixed missing `"ax"` on executable sections in kernel tutorial (@vhotspur)
+* Execute correct instructions after replacing executed code using the `load` and `fill` commands of a memory device (see #121, @lbulej)
 
 ### Added
 
@@ -21,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+* Decode MIPS and RISC-V instructions using lookup tables instead of caching decoded memory pages (see #121, @lbulej)
 * Rework and unify test layout, both unit- and system-tests (see #113, @vhotspur)
 * API: amount of peripheral types is computed automatically (see #120, @lbulej)
 

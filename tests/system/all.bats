@@ -141,6 +141,10 @@ load "common"
     msim_run_code "images/riscv32__jumps__riscv32"
 }
 
+@test "RISC-V 32: riscv32/load-fill" {
+    msim_run_code "images/riscv32__load_fill__riscv32"
+}
+
 @test "RISC-V 32: riscv32/loads" {
     msim_run_code "images/riscv32__loads__riscv32"
 }

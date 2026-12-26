@@ -77,7 +77,6 @@ void physmem_wire(physmem_area_t *area)
         frame->area = area;
         frame->data = area->data + FRAMES2SIZE(pfn);
         // frame->trans = area->trans + SIZE2INSTRS(FRAMES2SIZE(pfn));
-        frame->valid = false;
     }
 }
 
@@ -556,9 +555,6 @@ bool physmem_write8(unsigned int procno, ptr36_t addr, uint8_t val, bool protect
         physmem_breakpoint_find(addr, 1, ACCESS_WRITE);
     }
 
-    /* Invalidate binary translation */
-    frame->valid = false;
-
     uint8_t *data = frame->data + (addr & FRAME_MASK);
     *data = convert_uint8_t_endian(val);
 
@@ -605,9 +601,6 @@ bool physmem_write16(unsigned int procno, ptr36_t addr, uint16_t val, bool prote
     if (protected) {
         physmem_breakpoint_find(addr, 2, ACCESS_WRITE);
     }
-
-    /* Invalidate binary translation */
-    frame->valid = false;
 
     uint16_t *data = (uint16_t *) (frame->data + (addr & FRAME_MASK));
     *data = convert_uint16_t_endian(val);
@@ -656,9 +649,6 @@ bool physmem_write32(unsigned int procno, ptr36_t addr, uint32_t val, bool prote
         physmem_breakpoint_find(addr, 4, ACCESS_WRITE);
     }
 
-    /* Invalidate binary translation */
-    frame->valid = false;
-
     uint32_t *data = (uint32_t *) (frame->data + (addr & FRAME_MASK));
     *data = convert_uint32_t_endian(val);
 
@@ -705,9 +695,6 @@ bool physmem_write64(unsigned int procno, ptr36_t addr, uint64_t val, bool prote
     if (protected) {
         physmem_breakpoint_find(addr, 8, ACCESS_WRITE);
     }
-
-    /* Invalidate binary translation */
-    frame->valid = false;
 
     uint64_t *data = (uint64_t *) (frame->data + (addr & FRAME_MASK));
     *data = convert_uint64_t_endian(val);

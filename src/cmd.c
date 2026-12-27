@@ -249,6 +249,11 @@ static bool system_break(token_t *parm, void *data)
         return false;
     }
 
+    if (size == 0) {
+        error("Size must be at least 1");
+        return false;
+    }
+
     if (!phys_range(size)) {
         error("Size out of physical memory range");
         return false;

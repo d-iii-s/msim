@@ -181,6 +181,10 @@ load "common"
      exit_success=false msim_run_sys "images/system__bad_device_name__sys"
 }
 
+@test "SYSTEM: system/break-zero-size" {
+     exit_success=false msim_run_sys "images/system__break_zero_size__sys"
+}
+
 @test "SYSTEM: system/dumpdev-empty" {
      msim_run_sys "images/system__dumpdev_empty__sys"
 }

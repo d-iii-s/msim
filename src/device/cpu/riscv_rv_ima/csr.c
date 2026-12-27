@@ -134,7 +134,7 @@ static rv_exc_t counter_read(rv_cpu_t *cpu, csr_num_t csr, uxlen_t *target)
 {
 
     // lowest 5 bits
-    int counter = csr * 0x1F;
+    int counter = csr & 0x1F;
 
     if (rv_csr_min_priv_mode(csr) != rv_mmode) {
 

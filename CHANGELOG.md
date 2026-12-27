@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 * Fixed inconsistent prompt printing between GNU readline and BSD editline (libedit) and fixed history initialization. (see #108, @MatusJurcak)
+* Trigger memory breakpoints on all accesses that overlap the watched memory, and only on them (see #118, @lbulej)
 * Clarify documentation about DMA register in `ddisk` (@vhotspur)
 * Fixed missing `"ax"` on executable sections in kernel tutorial (@vhotspur)
 

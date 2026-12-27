@@ -1,0 +1,4 @@
+<msim> Alert: XVAL: Register a0 = 0x12345678 = 305419896 (305419896)
+<msim> Alert: XHLT: Machine halt
+
+Cycles: 15

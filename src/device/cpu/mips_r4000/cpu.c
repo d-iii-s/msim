@@ -542,6 +542,8 @@ static r4k_exc_t convert_addr_kernel32(r4k_cpu_t *cpu, ptr64_t virt, ptr36_t *ph
             return tlb_hit32(cpu, virt, phys, wr, noisy);
         }
 
+        /* The segment is unmapped when ERL is set */
+        *phys = virt.lo;
         return r4k_excNone;
     }
 

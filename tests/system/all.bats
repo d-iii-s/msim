@@ -73,6 +73,10 @@ load "common"
     msim_run_code "images/issue__6_mips_bad_status_ksu__mips32"
 }
 
+@test "MIPS 32: mips32/address-unmapped-kuseg" {
+    msim_run_code "images/mips32__address_unmapped_kuseg__mips32"
+}
+
 @test "MIPS 32: mips32/dval" {
     msim_run_code "images/mips32__dval__mips32"
 }

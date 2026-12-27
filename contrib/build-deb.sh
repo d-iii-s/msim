@@ -26,14 +26,15 @@ Homepage: https://github.com/d-iii-s/msim
 Vcs-Git: https://github.com/d-iii-s/msim.git
 Architecture: all
 Depends: libc6, libreadline-dev
-Description: Light-weight computer simulator based on MIPS R4000
- MSIM is a light-weight computer simulator based on MIPS R4000.
+Description: Light-weight simulator of MIPS R4000 and RISC-V machines
+ MSIM is a light-weight simulator of computers with MIPS R4000
+ and RISC-V processors.
  It is used for education and research purposes, mainly to teach
  the construction and implementation of operating systems.
- MSIM is distributed with source code under the GNU GPL license to make
- possible modifications for users and works on most POSIX-compliance
- environments (mainly GNU/Linux, Mac OS X, but can be also compiled
- in Cygwin or MinGW in Windows)
+ MSIM is distributed with source code under the GNU GPL license to allow
+ users to modify it and works in most POSIX-compliant environments
+ (mainly GNU/Linux and Mac OS X, but it can also be compiled in Cygwin
+ or MinGW on Windows).
 EOF
 
 

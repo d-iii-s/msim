@@ -1,21 +1,21 @@
 MSIM -- MIPS R4000 and RISC-V system simulator
 ==============================================
 
-MSIM is a light-weight computer simulator based on MIPS R4000 and RISC-V.
-It is used for education and research purposes, mainly to teach
-the construction and implementation of operating systems.
-MSIM is distributed with source code under the GNU GPL license to make
-possible modifications for users and works on most POSIX-compliance
-environments (mainly GNU/Linux, Mac OS X, but can be also compiled
-in Cygwin or MinGW in Windows).
+MSIM is a light-weight simulator of computers with MIPS R4000 and RISC-V
+processors. It is used for education and research purposes, mainly to
+teach the construction and implementation of operating systems.
+MSIM is distributed with source code under the GNU GPL license to allow
+users to modify it and works in most POSIX-compliant environments
+(mainly GNU/Linux and Mac OS X, but it can also be compiled in Cygwin
+or MinGW on Windows).
 
-The user interface is simple terminal-style.
+MSIM has a simple terminal-style user interface.
 
 * Project homepage: https://d3s.mff.cuni.cz/software/msim/
 * Documentation: https://msim.readthedocs.io/
 * Source code: https://github.com/d-iii-s/msim
 
-MSIM provides following features (along others):
+MSIM provides the following features (among others):
 
 * MIPS R4000 CPU
   * full memory management (TLB)
@@ -44,7 +44,7 @@ MSIM provides following features (along others):
 
 MSIM does not aim to be a speed-optimized real hardware simulator, but
 rather a fully deterministic simulator useful for kernel debugging.
-There are several other projects which aim speed-optimized simulation
+There are several other projects which aim at speed-optimized simulation
 (e.g. [GXemul](http://gavare.se/gxemul/)), but they are more complex to use.
 
 
@@ -55,7 +55,7 @@ We provide a simple DEB package as part of every
 [GitHub release](https://github.com/d-iii-s/msim/releases).
 For RPM-based systems we build `msim-git` and `msim` packages at our
 [COPR repository](https://copr.fedorainfracloud.org/coprs/d3s/main/)
-(`msim` is build with each release while `msim-git` follows the `master`
+(`msim` is built with each release while `msim-git` follows the `master`
 branch).
 
 Building from sources is possible with standard commands.

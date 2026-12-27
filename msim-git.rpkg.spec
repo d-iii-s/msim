@@ -12,13 +12,13 @@ Requires: readline
 BuildRequires: gcc, readline-devel
 
 %description
-MSIM is a light-weight computer simulator based on MIPS R4000 and RISC-V.
+MSIM is a light-weight simulator of computers with MIPS R4000
+and RISC-V processors.
 It is used for education and research purposes, mainly to teach the construction
 and implementation of operating systems. MSIM is distributed with source code under
-the GNU GPL license to make possible modifications for users and works on most
-POSIX-compliance environments (mainly GNU/Linux, Mac OS X, but can be also
-compiled in Cygwin or MinGW in Windows). The user interface is simple
-terminal-style.
+the GNU GPL license to allow users to modify it and works in most POSIX-compliant
+environments (mainly GNU/Linux and Mac OS X, but it can also be compiled in Cygwin
+or MinGW on Windows). MSIM has a simple terminal-style user interface.
 
 %global debug_package %{nil}
 %define pkgdocdir %{_datadir}/doc/%{name}-%{version}

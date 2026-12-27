@@ -819,24 +819,24 @@ static void print_instret(rv_cpu_t *cpu, string_t *mnemonics, string_t *comments
 
 static void print_hpm(rv_cpu_t *cpu, int hpm, string_t *mnemonics, string_t *comments)
 {
-    ASSERT((hpm >= 3 && hpm < 32));
+    ASSERT((hpm >= HPM_FIRST && hpm < HPM_FIRST + HPM_COUNT));
     string_t s;
     string_init(&s);
     string_printf(&s, "hpmcounter%i", hpm);
-    print_64_reg(cpu->csr.hpmcounters[hpm - 3], s.str, mnemonics);
+    print_64_reg(cpu->csr.hpmcounters[hpm - HPM_FIRST], s.str, mnemonics);
 }
 
 static void print_hpm_event(rv_cpu_t *cpu, int hpm, string_t *mnemonics, string_t *comments)
 {
-    ASSERT((hpm >= 3 && hpm < 32));
+    ASSERT((hpm >= HPM_FIRST && hpm < HPM_FIRST + HPM_COUNT));
     string_t s;
     string_init(&s);
     string_printf(&s, "mhpmevent%i", hpm);
 
-    string_printf(mnemonics, "%s 0x%08x", s.str, cpu->csr.hpmevents[hpm - 3]);
+    string_printf(mnemonics, "%s 0x%08x", s.str, cpu->csr.hpmevents[hpm - HPM_FIRST]);
 
     char *event_name;
-    switch (cpu->csr.hpmevents[hpm - 3]) {
+    switch (cpu->csr.hpmevents[hpm - HPM_FIRST]) {
     case hpm_no_event:
         event_name = "no event";
         break;

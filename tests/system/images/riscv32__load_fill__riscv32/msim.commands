@@ -1,0 +1,6 @@
+boot load "program2.bin"
+step 6
+boot fill 0
+step 1
+cpu0 rd
+quit

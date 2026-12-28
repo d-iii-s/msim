@@ -1,0 +1,14 @@
+<msim> Alert: Trying to fetch instructions from outside of physical memory
+<msim> Alert: EDUMP: Dumping general registers
+  zero:                0    ra:                0    sp:                0    gp:                0
+    tp:                0    t0:         f0000014    t1:         20000000    t2:                0
+ s0/fp:                0    s1:                0    a0:                2    a1:         20000000
+    a2:         ffffffff    a3:                0    a4:                0    a5:                0
+    a6:                0    a7:                0    s2:                0    s3:                0
+    s4:                0    s5:                0    s6:                0    s7:                0
+    s8:                0    s9:                0   s10:                0   s11:                0
+    t3:                0    t4:                0    t5:                0    t6:                0
+    pc: 00000000f0000020                               Privilege mode: M
+<msim> Alert: EHALT: Machine halt
+
+Cycles: 11

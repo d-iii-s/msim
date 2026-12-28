@@ -2625,12 +2625,16 @@ mnemonics_fnc_t decode_mnemonics(r4k_instr_t instr)
 #define EXCEPTION_NORMAL_RESET_ADDRESS HARD_RESET_START_ADDRESS
 #define EXCEPTION_OFFSET UINT64_C(0x0180)
 
+static void instr_table_init(void);
+
 /** Initialize simulation environment
  *
  */
 void r4k_init(r4k_cpu_t *cpu, unsigned int procno)
 {
     ASSERT(cpu != NULL);
+
+    instr_table_init();
 
     ptr64_t start_address;
     start_address.ptr = HARD_RESET_START_ADDRESS;
@@ -2836,106 +2840,68 @@ static r4k_instr_fnc_t decode(r4k_instr_t instr)
     return fnc;
 }
 
-typedef struct {
-    item_t item;
-    ptr36_t addr;
-    r4k_instr_fnc_t instrs[FRAME_SIZE / sizeof(r4k_instr_t)];
-} cache_item_t;
-
-#define PHYS2CACHEINSTR(phys) (((phys) & FRAME_MASK) / sizeof(r4k_instr_t))
-
-static void cache_item_init(cache_item_t *cache_item)
+/** Decode and execute an instruction
+ *
+ * Implements table entries for opcodes whose function depends on fields that
+ * are not a part of the table index.
+ *
+ */
+static r4k_exc_t decode_and_execute(r4k_cpu_t *cpu, r4k_instr_t instr)
 {
-    item_init(&cache_item->item);
-    cache_item->addr = 0;
-    // Skip instrs init
+    return decode(instr)(cpu, instr);
 }
 
-list_t r4k_instruction_cache = LIST_INITIALIZER;
+/** Widths of the instruction fields in the table index */
+#define OPCODE_BITS 6
+#define FUNC_BITS 6
 
-static bool cache_hit(ptr36_t phys, cache_item_t **cache_item)
+#define OPCODE_COUNT (1 << OPCODE_BITS)
+#define FUNC_COUNT (1 << FUNC_BITS)
+
+/** Functions implementing the instructions, indexed by opcode and func
+ *
+ * The table depends only on the instruction word, which is read from memory in
+ * every step, so there is nothing to update when the code in memory changes.
+ *
+ */
+static r4k_instr_fnc_t instr_table[OPCODE_COUNT * FUNC_COUNT];
+
+static inline unsigned int instr_table_index(r4k_instr_t instr)
 {
-    ptr36_t target_page = ALIGN_DOWN(phys, FRAME_SIZE);
-    cache_item_t *c;
-    for_each(r4k_instruction_cache, c, cache_item_t)
-    {
-        if (c->addr == target_page) {
-            *cache_item = c;
-            return true;
-        }
-    }
-    return false;
+    return (instr.r.opcode << FUNC_BITS) | instr.r.func;
 }
 
-static void cache_item_page_decode(r4k_cpu_t *cpu, cache_item_t *cache_item)
+static void instr_table_init(void)
 {
-    for (size_t i = 0; i < FRAME_SIZE / sizeof(r4k_instr_t); ++i) {
-        ptr36_t addr = cache_item->addr + (i * sizeof(r4k_instr_t));
-        r4k_instr_t instr_data = (r4k_instr_t) physmem_read32(cpu->procno, addr, false);
-        cache_item->instrs[i] = decode(instr_data);
-    }
-}
-
-static void update_cache_item(r4k_cpu_t *cpu, cache_item_t *cache_item)
-{
-    frame_t *frame = physmem_find_frame(cache_item->addr);
-    ASSERT(frame != NULL);
-
-    if (frame->valid) {
+    /* The table is shared by all processors */
+    static bool initialized = false;
+    if (initialized) {
         return;
     }
 
-    cache_item_page_decode(cpu, cache_item);
+    for (unsigned int opcode = 0; opcode < OPCODE_COUNT; opcode++) {
+        for (unsigned int func = 0; func < FUNC_COUNT; func++) {
+            r4k_instr_t instr = { .val = 0 };
+            instr.r.opcode = opcode;
+            instr.r.func = func;
 
-    frame->valid = true;
-    return;
-}
+            r4k_instr_fnc_t fnc;
+            switch (opcode) {
+            case r4k_opcREGIMM:
+            case r4k_opcCOP0:
+            case r4k_opcCOP1:
+            case r4k_opcCOP2:
+                fnc = decode_and_execute;
+                break;
+            default:
+                fnc = decode(instr);
+            }
 
-static cache_item_t *cache_try_add(r4k_cpu_t *cpu, ptr36_t phys)
-{
-    frame_t *frame = physmem_find_frame(phys);
-    if (frame == NULL) {
-        return NULL;
-    }
-
-    cache_item_t *cache_item = safe_malloc(sizeof(cache_item_t));
-
-    cache_item_init(cache_item);
-    cache_item->addr = ALIGN_DOWN(phys, FRAME_SIZE);
-
-    list_push(&r4k_instruction_cache, &cache_item->item);
-
-    cache_item_page_decode(cpu, cache_item);
-
-    frame->valid = true;
-    return cache_item;
-}
-
-static r4k_instr_fnc_t fetch_instr(r4k_cpu_t *cpu, ptr36_t phys)
-{
-    cache_item_t *cache_item = NULL;
-
-    if (cache_hit(phys, &cache_item)) {
-        ASSERT(cache_item != NULL);
-        update_cache_item(cpu, cache_item);
-
-        // Move item to front of list on hit
-        if (r4k_instruction_cache.head != &cache_item->item) {
-            list_remove(&r4k_instruction_cache, &cache_item->item);
-            list_push(&r4k_instruction_cache, &cache_item->item);
+            instr_table[instr_table_index(instr)] = fnc;
         }
-
-        return cache_item->instrs[PHYS2CACHEINSTR(phys)];
     }
 
-    cache_item = cache_try_add(cpu, phys);
-
-    if (cache_item != NULL) {
-        return cache_item->instrs[PHYS2CACHEINSTR(phys)];
-    }
-
-    alert("Trying to fetch instructions from outside of physical memory");
-    return NULL;
+    initialized = true;
 }
 
 /** Change the processor state according to the exception type
@@ -3056,13 +3022,13 @@ static r4k_exc_t execute(r4k_cpu_t *cpu)
         ASSERT(false);
     }
 
-    r4k_instr_fnc_t fnc = fetch_instr(cpu, phys);
-
-    if (fnc == NULL) {
+    if (physmem_find_frame(phys) == NULL) {
+        alert("Trying to fetch instructions from outside of physical memory");
         return r4k_excAdEL;
     }
 
     r4k_instr_t instr = (r4k_instr_t) physmem_read32(cpu->procno, phys, false);
+    r4k_instr_fnc_t fnc = instr_table[instr_table_index(instr)];
 
     /* Execute instruction */
     r4k_exc_t exc = fnc(cpu, instr);
@@ -3195,14 +3161,4 @@ bool r4k_sc_access(r4k_cpu_t *cpu, ptr36_t addr, int size)
         cpu->llbit = false;
     }
     return hit;
-}
-
-void r4k_done(r4k_cpu_t *cpu)
-{
-    // Clean whole cache
-    while (!is_empty(&r4k_instruction_cache)) {
-        cache_item_t *cache_item = (cache_item_t *) (r4k_instruction_cache.head);
-        list_remove(&r4k_instruction_cache, &cache_item->item);
-        safe_free(cache_item);
-    }
 }

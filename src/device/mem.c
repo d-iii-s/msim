@@ -174,7 +174,6 @@ static bool mem_load(token_t *parm, device_t *dev)
         return false;
     }
 
-    // FIXME: invalidate binary translation
     size_t rd = fread(area->data, 1, fsize, file);
     if (rd != fsize) {
         io_error(path);
@@ -225,7 +224,6 @@ static bool mem_fill(token_t *parm, device_t *dev)
         return false;
     }
 
-    // FIXME: invalidate binary translation
     memset(area->data, c, FRAMES2SIZE(area->count));
     return true;
 }

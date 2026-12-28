@@ -68,9 +68,6 @@ typedef struct frame {
 
     /* Frame data (with displacement) */
     uint8_t *data;
-
-    /* Binary translation valid flag */
-    bool valid;
 } frame_t;
 
 /** Physical memory management */

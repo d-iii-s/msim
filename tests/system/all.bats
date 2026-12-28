@@ -77,6 +77,10 @@ load "common"
     msim_run_code "images/mips32__dval__mips32"
 }
 
+@test "MIPS 32: mips32/fetch-outside-memory" {
+    msim_run_code "images/mips32__fetch_outside_memory__mips32"
+}
+
 @test "MIPS 32: regdump/after-boot" {
     msim_run_code "images/regdump__after_boot__mips32"
 }
@@ -125,8 +129,20 @@ load "common"
     msim_run_code "images/riscv32__exc_simple__riscv32"
 }
 
+@test "RISC-V 32: riscv32/fetch-outside-memory" {
+    msim_run_code "images/riscv32__fetch_outside_memory__riscv32"
+}
+
+@test "RISC-V 32: riscv32/fetch-outside-memory-rv64" {
+    msim_run_code "images/riscv32__fetch_outside_memory_rv64__riscv32"
+}
+
 @test "RISC-V 32: riscv32/jumps" {
     msim_run_code "images/riscv32__jumps__riscv32"
+}
+
+@test "RISC-V 32: riscv32/load-fill" {
+    msim_run_code "images/riscv32__load_fill__riscv32"
 }
 
 @test "RISC-V 32: riscv32/loads" {

@@ -16,7 +16,6 @@
 #include <string.h>
 
 #include "../../../assert.h"
-#include "../../../list.h"
 #include "../../../main.h"
 #include "../../../physmem.h"
 #include "../../../utils.h"
@@ -29,48 +28,6 @@
 #include "../riscv_rv_ima/exception.h"
 #include "../riscv_rv_ima/instr.h"
 
-/// Caching of decoded instructions
-
-/**
- * @brief Item of a list of pages of cached instructions
- */
-typedef struct {
-    item_t item; // The list item
-    ptr36_t addr; // The base address of the page
-    rv_instr_func_t instrs[FRAME_SIZE / sizeof(rv_instr_t)]; // Decoded instructions (represented as function pointers)
-} cache_item_t;
-
-#define PHYS2CACHEINSTR(phys) (((phys) & FRAME_MASK) / sizeof(rv_instr_t))
-
-static void cache_item_init(cache_item_t *cache_item)
-{
-    item_init(&cache_item->item);
-    cache_item->addr = 0;
-    // Skip instrs init
-}
-
-list_t rv64_instruction_cache = LIST_INITIALIZER;
-
-/**
- * @brief Looks into cache for the instruction on the given physical address
- * @par phys The physical address to check
- * @par cache_item A pointer to a found cache_item_t will be stored here on success
- * @returns Whether the address is in the cache
- */
-static bool cache_hit(ptr36_t phys, cache_item_t **cache_item)
-{
-    ptr36_t target_page = ALIGN_DOWN(phys, FRAME_SIZE);
-    cache_item_t *c;
-    for_each(rv64_instruction_cache, c, cache_item_t)
-    {
-        if (c->addr == target_page) {
-            *cache_item = c;
-            return true;
-        }
-    }
-    return false;
-}
-
 static void init_regs(rv64_cpu_t *cpu)
 {
     ASSERT(cpu != NULL);
@@ -81,12 +38,16 @@ static void init_regs(rv64_cpu_t *cpu)
     cpu->pc_next = RV_START_ADDRESS + 4;
 }
 
+static void instr_table_init(void);
+
 /**
  * @brief Initialize the CPU
  */
 void rv64_cpu_init(rv64_cpu_t *cpu, unsigned int procno)
 {
     ASSERT(cpu != NULL);
+
+    instr_table_init();
 
     memset(cpu, 0, sizeof(rv64_cpu_t));
 
@@ -106,13 +67,6 @@ void rv64_cpu_init(rv64_cpu_t *cpu, unsigned int procno)
  */
 void rv64_cpu_done(rv64_cpu_t *cpu)
 {
-    // Clean whole cache for simplicity whenever any cpu is done
-    while (!is_empty(&rv64_instruction_cache)) {
-        cache_item_t *cache_item = (cache_item_t *) (rv64_instruction_cache.head);
-        list_remove(&rv64_instruction_cache, &cache_item->item);
-        safe_free(cache_item);
-    }
-
     rv64_tlb_done(&cpu->tlb);
 }
 
@@ -394,93 +348,8 @@ rv_exc_t rv64_convert_addr(rv64_cpu_t *cpu, virt_t virt, ptr36_t *phys, bool wr,
 #include "../riscv_rv_ima/memory.c"
 /** Then instructions */
 #include "instr.c"
-
-/**
- * @brief Fills the cache_item instrs field with decoded data based on the addr field
- */
-static void cache_item_page_decode(rv64_cpu_t *cpu, cache_item_t *cache_item)
-{
-    for (size_t i = 0; i < FRAME_SIZE / sizeof(rv_instr_t); ++i) {
-        ptr36_t addr = cache_item->addr + (i * sizeof(rv_instr_t));
-        rv_instr_t instr_data = (rv_instr_t) physmem_read32(cpu->csr.mhartid, addr, false);
-        cache_item->instrs[i] = rv64_instr_decode(instr_data);
-    }
-}
-
-/**
- * @brief Updates the cache item to represent the data in memory
- */
-static void update_cache_item(rv64_cpu_t *cpu, cache_item_t *cache_item)
-{
-    frame_t *frame = physmem_find_frame(cache_item->addr);
-    ASSERT(frame != NULL);
-
-    if (frame->valid) {
-        return;
-    }
-
-    cache_item_page_decode(cpu, cache_item);
-
-    frame->valid = true;
-    return;
-}
-
-/**
- * @brief Tries to add a new entry to the cache based on the given address
- *
- * @return cache_item_t* the added intem or NULL, if the address does not lead to valid memory area
- */
-static cache_item_t *cache_try_add(rv64_cpu_t *cpu, ptr36_t phys)
-{
-    frame_t *frame = physmem_find_frame(phys);
-    if (frame == NULL) {
-        return NULL;
-    }
-
-    cache_item_t *cache_item = safe_malloc(sizeof(cache_item_t));
-
-    cache_item_init(cache_item);
-    cache_item->addr = ALIGN_DOWN(phys, FRAME_SIZE);
-
-    list_push(&rv64_instruction_cache, &cache_item->item);
-
-    cache_item_page_decode(cpu, cache_item);
-
-    frame->valid = true;
-    return cache_item;
-}
-
-/**
- * @brief Fethes a decoded instruction from memory
- *
- * Consults the cache first and updates the cache on misses or on invalid memory
- */
-static rv_instr_func_t fetch_instr(rv64_cpu_t *cpu, ptr36_t phys)
-{
-    cache_item_t *cache_item = NULL;
-
-    if (cache_hit(phys, &cache_item)) {
-        ASSERT(cache_item != NULL);
-        update_cache_item(cpu, cache_item);
-
-        // Move item to front of list on hit
-
-        if (rv64_instruction_cache.head != &cache_item->item) {
-            list_remove(&rv64_instruction_cache, &cache_item->item);
-            list_push(&rv64_instruction_cache, &cache_item->item);
-        }
-
-        return cache_item->instrs[PHYS2CACHEINSTR(phys)];
-    }
-
-    cache_item = cache_try_add(cpu, phys);
-
-    if (cache_item != NULL) {
-        return cache_item->instrs[PHYS2CACHEINSTR(phys)];
-    }
-    alert("Trying to fetch instructions from outside of physical memory");
-    return rv64_instr_decode((rv_instr_t) physmem_read32(cpu->csr.mhartid, phys, true));
-}
+/** Then the table for looking up the implementations */
+#include "../riscv_rv_ima/instr_table.c"
 
 /**
  * @brief Sets the PC to the given virtual address
@@ -800,8 +669,12 @@ static rv_exc_t execute(rv64_cpu_t *cpu)
         return ex;
     }
 
-    rv_instr_func_t instr_func = fetch_instr(cpu, phys);
+    if (physmem_find_frame(phys) == NULL) {
+        alert("Trying to fetch instructions from outside of physical memory");
+    }
+
     rv_instr_t instr_data = (rv_instr_t) physmem_read32(cpu->csr.mhartid, phys, true);
+    rv_instr_func_t instr_func = instr_table_get(instr_data);
 
     // if (machine_trace) {
     //     rv64_idump(cpu, cpu->pc, instr_data);

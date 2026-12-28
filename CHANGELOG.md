@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+* Use `kuseg` addresses of MIPS processors as physical addresses when the `ERL` bit is set, for example after a reset (see #119, @lbulej)
 * Fixed inconsistent prompt printing between GNU readline and BSD editline (libedit) and fixed history initialization. (see #108, @MatusJurcak)
 * Clarify documentation about DMA register in `ddisk` (@vhotspur)
 * Return the current time when reading `dtime` using a 64-bit access (see #120, @lbulej)

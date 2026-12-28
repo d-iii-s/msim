@@ -1,6 +1,6 @@
 # Not to be run on its own, but as src/Makefile rvtest
 CC = @CC@
-CFLAGS = @CFLAGS@
+CFLAGS = @CFLAGS@ -MMD -MP
 LDFLAGS= @LDFLAGS@
 BUILD_RV64 = @BUILD_RV64@
 
@@ -19,6 +19,7 @@ TARGET_32 = tests_32
 TARGET_64 = tests_64
 OBJECTS_32 := $(addprefix 32bit/, $(addsuffix .o, $(basename $(SOURCES))))
 OBJECTS_64 := $(addprefix 64bit/, $(addsuffix .o, $(basename $(SOURCES))))
+DEPS := $(OBJECTS_32:.o=.d) $(OBJECTS_64:.o=.d)
 
 ifeq ($(BUILD_RV64),yes)
 TARGETS = test32 test64
@@ -36,7 +37,16 @@ all: $(BINARIES)
 
 test: $(TARGETS)
 
-$(TARGET_32): $(OBJECTS_32)
+-include $(DEPS)
+
+# Compile the simulator using its own flags instead of the built-in rules of make
+.PHONY: simulator
+simulator:
+	$(MAKE) -C ../../src
+
+$(MSIM_OBJECTS): simulator ;
+
+$(TARGET_32): $(OBJECTS_32) $(MSIM_OBJECTS)
 	$(CC) $(ARCH32_CFLAGS) $(LDFLAGS) -o $@ $(MSIM_OBJECTS) $(OBJECTS_32) $(LIBS)
 
 32bit/%.o: %.c | 32bit
@@ -46,7 +56,7 @@ test32: $(TARGET_32)
 	@echo "Running 32-bit tests..."
 	./$(TARGET_32)
 
-$(TARGET_64): $(OBJECTS_64)
+$(TARGET_64): $(OBJECTS_64) $(MSIM_OBJECTS)
 	$(CC) $(ARCH64_CFLAGS) $(LDFLAGS) -o $@ $(MSIM_OBJECTS) $(OBJECTS_64) $(LIBS)
 
 64bit/%.o: %.c | 64bit

@@ -12,13 +12,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 * Fixed inconsistent prompt printing between GNU readline and BSD editline (libedit) and fixed history initialization. (see #108, @MatusJurcak)
 * Clarify documentation about DMA register in `ddisk` (@vhotspur)
+* Return the current time when reading `dtime` using a 64-bit access (see #120, @lbulej)
 * Fixed missing `"ax"` on executable sections in kernel tutorial (@vhotspur)
 
 ### Added
 
+* Tests: add `msim.commands` for interactive changes (see #120, @lbulej)
+
 ### Changed
 
 * Rework and unify test layout, both unit- and system-tests (see #113, @vhotspur)
+* API: amount of peripheral types is computed automatically (see #120, @lbulej)
+
 
 ### Deprecated
 

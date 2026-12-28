@@ -1,10 +1,10 @@
 MSIM
 ====
 
-MSIM is a light-weight computer simulator based on MIPS R4000 and RISC-V.
-It is used for education and research purposes, mainly to teach
-the construction and implementation of operating systems.
-Following features are available:
+MSIM is a light-weight simulator of computers with MIPS R4000 and RISC-V
+processors. It is used for education and research purposes, mainly to
+teach the construction and implementation of operating systems.
+The following features are available:
 
 - MIPS R4000 CPU
 
@@ -38,10 +38,10 @@ Following features are available:
 - script-like start-up configuration file
 
 
-MSIM is distributed with source code under the GNU GPL license to make
-possible modifications for users and works on most POSIX-compliance
-environments (mainly GNU/Linux, Mac OS X, but can be also compiled
-in Cygwin or MinGW in Windows). See :doc:`installation instructions <reference/deployment>`.
+MSIM is distributed with source code under the GNU GPL license to allow
+users to modify it and works in most POSIX-compliant environments
+(mainly GNU/Linux and Mac OS X, but it can also be compiled in Cygwin
+or MinGW on Windows). See :doc:`installation instructions <reference/deployment>`.
 
 
 

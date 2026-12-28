@@ -165,14 +165,13 @@ static void dtime_read64(unsigned int procno, device_t *dev, ptr36_t addr, uint6
 
     /* Get actual time */
     struct timeval timeval;
-    uint32_t sec = (uint32_t) timeval.tv_sec;
-    uint32_t usec = (uint32_t) timeval.tv_usec;
 
-    /* Pack the values in little-endian fashion */
     switch (addr - data->addr) {
     case REGISTER_SEC:
         gettimeofday(&timeval, NULL);
-        *val = ((uint64_t) sec) | ((uint64_t) usec << 32);
+
+        /* Pack the values in little-endian fashion */
+        *val = (uint32_t) timeval.tv_sec | ((uint64_t) timeval.tv_usec << 32);
         break;
     }
 }

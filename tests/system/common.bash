@@ -150,7 +150,15 @@ msim_run_code() {
         sed 's:.*:#  | &:' "$MSIM_TEST_TMPDIR/msim.conf"
     } >&2
 
-    run bash -c "cd '$MSIM_TEST_TMPDIR' && '$MSIM' "$@" </dev/null"
+    local commands="/dev/null"
+    if [ -f "$test_dir/msim.commands" ]; then
+        # MSIM prints the executed commands, so using absolute paths to the
+        # images would make the output depend on the location of the sources.
+        cp "$test_dir"/*.bin "$MSIM_TEST_TMPDIR/"
+        commands="$test_dir/msim.commands"
+    fi
+
+    run bash -c "cd '$MSIM_TEST_TMPDIR' && '$MSIM' $* <'$commands'"
     {
         echo
         echo "# MSIM output (stdout and stderr interleaved)"

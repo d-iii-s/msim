@@ -108,6 +108,18 @@ under `src/tests/dnomem/`) share extra `msim.conf` lines (such as an added
 device) without repeating them, while individual tests can add further
 lines of their own.
 
+### Simulator commands
+
+An optional `msim.commands` file in the directory of a test with guest code
+contains commands for the interactive mode of MSIM. Use it to test commands
+that modify the machine after it executed some guest code, such as
+`boot load "other.bin"`. To switch to interactive mode, put a `step` command
+at the end of `msim.conf`. For example, `step 10` stops the machine before the
+10th cycle. The last command in `msim.commands` should be `quit`. MSIM prints
+the executed commands, so `host.expected` must include them.
+
+Without the file, the standard input of MSIM is `/dev/null`.
+
 ### Trap/interrupt handlers
 
 A test that needs `mtvec`/`stvec` to point somewhere does **not** need a
@@ -154,8 +166,8 @@ own page tables and needs a separate user-mode program (`app.riscv32.S`)
 to map into them, which can't be folded into the main kernel image (the
 whole point is that it's reached through a *different* address-space
 context). For this, `discover.py` scans the test's own (already resolved)
-`msim.conf` for every `... load "<name>.bin"` line, and for each `<name>`
-other than `boot`/`kernel` resolves it, in order:
+`msim.conf` and `msim.commands` for every `... load "<name>.bin"` line, and
+for each `<name>` other than `boot`/`kernel` resolves it, in order:
 
 1. `<name>.<arch>.S` in the test's own directory, or
 2. `<name>.<arch>.S` in `src/shared/`, or

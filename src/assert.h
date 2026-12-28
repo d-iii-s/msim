@@ -9,9 +9,9 @@
 #ifndef ASSERT_H_
 #define ASSERT_H_
 
-#ifndef NDEBUG
-
 #include "fault.h"
+
+#ifndef NDEBUG
 
 #define ASSERT(expr) \
     do { \

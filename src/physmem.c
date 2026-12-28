@@ -154,11 +154,13 @@ static void physmem_breakpoint_find(ptr36_t addr, len36_t size,
 
     for_each(physmem_breakpoints, breakpoint, physmem_breakpoint_t)
     {
-        if (breakpoint->addr + breakpoint->size < addr) {
+        /* The breakpoint ends before the access */
+        if (breakpoint->addr + breakpoint->size <= addr) {
             continue;
         }
 
-        if (breakpoint->addr > addr + breakpoint->size) {
+        /* The breakpoint starts after the access */
+        if (breakpoint->addr >= addr + size) {
             continue;
         }
 

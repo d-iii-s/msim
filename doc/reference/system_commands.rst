@@ -197,7 +197,7 @@ switched to interactive mode.
 ``address``
    Address of the breakpoint.
 ``count``
-   Size of the breakpoint (amount of bytes watched for the access).
+   Size of the breakpoint (amount of bytes watched for the access), at least 1.
 ``type``
    Consider read accesses (``r``), write accesses (``w``) or both (``rw``).
 

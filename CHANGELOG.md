@@ -18,11 +18,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 * Tests: add `msim.commands` for interactive changes (see #120, @lbulej)
+* Add the `clock_hz` variable to limit the simulation speed, for example to the clock rate of real hardware (see #122, @lbulej)
 
 ### Changed
 
 * Rework and unify test layout, both unit- and system-tests (see #113, @vhotspur)
 * API: amount of peripheral types is computed automatically (see #120, @lbulej)
+* Speed up the simulation by not searching the list of devices in every cycle (see #122, @lbulej)
+* Speed up the simulation of RISC-V processors by updating only the performance counters in use (see #122, @lbulej)
+* Compile with `-O3` by default (see #122, @lbulej)
 
 
 ### Deprecated

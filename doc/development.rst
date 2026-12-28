@@ -28,6 +28,8 @@ Debugging features, including work-in-progress GDB and DAP support can be found 
 ``debug`` directory.
 
 The device interface is specified in ``device/device.h``.
+The main loop calls the ``step`` function of a device in every machine cycle and the ``step4k`` function in every 4096th cycle.
+Devices with these functions are kept in separate lists, so that the main loop does not need to search the list of all devices.
 
 All the devices are specified in the ``device`` directory.
 

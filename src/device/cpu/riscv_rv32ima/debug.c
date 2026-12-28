@@ -597,13 +597,13 @@ extern void rv32_csr_dump_counters(rv32_cpu_t *cpu)
     rv_csr_dump_common(cpu, csr_time);
     rv_csr_dump_common(cpu, csr_instret);
     printf("\n");
-    for (int i = 0; i < 29; ++i) {
+    for (int i = 0; i < HPM_COUNT; ++i) {
         rv_csr_dump_common(cpu, csr_hpmcounter3 + i);
     }
     printf("\n");
     printf("Counter Setup\n");
     rv_csr_dump_common(cpu, csr_mcountinhibit);
-    for (int i = 0; i < 29; ++i) {
+    for (int i = 0; i < HPM_COUNT; ++i) {
         rv_csr_dump_common(cpu, csr_mhpmevent3 + i);
     }
 }

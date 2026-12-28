@@ -208,7 +208,7 @@ static void dap_breakpoint_remove(const uint32_t addr)
     }
 
     list_remove(&cpu->bps, &breakpoint->item);
-    safe_free(breakpoint)
+    breakpoint_free(breakpoint);
 }
 
 void dap_process(void)

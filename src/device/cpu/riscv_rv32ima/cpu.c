@@ -632,21 +632,14 @@ static void try_handle_interrupt(rv_cpu_t *cpu)
 }
 
 /**
- * @brief Increases the HPM counters based in the event specifying CSRs
+ * @brief Increases an active HPM counter based on the event specified by the CSR
  *
  * @param cpu The cpu on which these counters are
- * @param i The index of the HPM in range [0..29)
+ * @param i The index of the HPM in range [0..HPM_COUNT)
  */
 static void account_hmp(rv_cpu_t *cpu, int i)
 {
-    ASSERT((i >= 0 && i < 29));
-
-    uint32_t mask = (1 << (i + 3));
-    bool inhibited = cpu->csr.mcountinhibit & mask;
-
-    if (inhibited) {
-        return;
-    }
+    ASSERT((i >= 0 && i < HPM_COUNT));
 
     rv_csr_hpm_event_t event = cpu->csr.hpmevents[i];
 
@@ -711,8 +704,9 @@ static void account(rv32_cpu_t *cpu, bool instruction_retired)
         cpu->csr.instret++;
     }
 
-    for (int i = 0; i < 29; ++i) {
-        account_hmp(cpu, i);
+    // Visit the active counters from the lowest bit, clearing each bit after the visit
+    for (uint32_t active = cpu->csr.hpm_active; active != 0; active &= active - 1) {
+        account_hmp(cpu, __builtin_ctz(active) - HPM_FIRST);
     }
 
     manage_timer_interrupts(cpu);

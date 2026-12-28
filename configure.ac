@@ -1,6 +1,10 @@
 
 AC_INIT([msim], [3.3.0], [github.com/d-iii-s/msim], [https://d3s.mff.cuni.cz/software/msim/])
 
+# Without a value, AC_PROG_CC would set CFLAGS to "-g -O2", which would
+# override the -O3 below.
+: ${CFLAGS=""}
+
 AC_PROG_CC
 if test "$GCC" = "yes" ; then
 	CFLAGS="-g -O3 -Wall -Wextra -Wno-unused-parameter -Wmissing-prototypes $CFLAGS"

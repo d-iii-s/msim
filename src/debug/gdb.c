@@ -750,7 +750,7 @@ static void gdb_remove_code_breakpoint(r4k_cpu_t *cpu, ptr64_t addr)
     }
 
     list_remove(&cpu->bps, &breakpoint->item);
-    safe_free(breakpoint);
+    breakpoint_free(breakpoint);
 }
 
 /** Handle code or memory breakpoint commands from the debugger
@@ -869,7 +869,7 @@ static void gdb_remote_done(bool fail, bool remote_request)
         breakpoint = (breakpoint_t *) breakpoint->item.next;
 
         list_remove(&cpu->bps, &removed->item);
-        safe_free(removed);
+        breakpoint_free(removed);
     }
 
     physmem_breakpoint_remove_filtered(BREAKPOINT_FILTER_DEBUGGER);

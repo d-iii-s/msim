@@ -23,6 +23,29 @@ Following internal variables are available:
    Set type of MIPS register names
 ``r4k_ireg``
    Set type of RISC-V register names
+``clock_hz``
+   Limit the simulation speed to the given number of cycles per second
+
+Simulation speed
+----------------
+
+By default the simulation runs as fast as the host allows.
+This can be faster than the simulated hardware.
+When the simulated program communicates with a person or another program in real time, timeouts in the simulated program can expire too early.
+
+The ``clock_hz`` variable sets the maximum number of cycles simulated per second of real time.
+To simulate a processor with a 40 MHz clock, use:
+
+.. code-block:: msim
+
+   set clock_hz = 40000000
+
+The suffixes ``K`` and ``M`` are powers of 1024, so ``40M`` is not 40 MHz.
+
+In each cycle, every processor executes one instruction.
+After a delay, the simulation can exceed the limit for a short time to catch up with real time, but only by up to 10 ms.
+This prevents the simulation from running too fast after a long pause in interactive mode.
+Use the value 0 to remove the limit.
 
 Disassembler configuration
 --------------------------

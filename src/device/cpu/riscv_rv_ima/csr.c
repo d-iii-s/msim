@@ -123,7 +123,7 @@ static inline void read_counter_csr_unchecked(rv_cpu_t *cpu, csr_num_t csr, uxle
         break;
     }
     default: {
-        uint64_t hpc = cpu->csr.hpmcounters[counter - 3];
+        uint64_t hpc = cpu->csr.hpmcounters[counter - HPM_FIRST];
         *target = EXTRACT_BITS(hpc, offset, offset + 32);
         break;
     }
@@ -198,8 +198,8 @@ static rv_exc_t counter_write(rv_cpu_t *cpu, csr_num_t csr, uxlen_t value)
         break;
     }
     default: {
-        uint64_t hpc = cpu->csr.hpmcounters[counter - 3];
-        cpu->csr.hpmcounters[counter - 3] = (hpc & mask) | val;
+        uint64_t hpc = cpu->csr.hpmcounters[counter - HPM_FIRST];
+        cpu->csr.hpmcounters[counter - HPM_FIRST] = (hpc & mask) | val;
         break;
     }
     }
@@ -238,7 +238,7 @@ static rv_exc_t counter_set(rv_cpu_t *cpu, csr_num_t csr, uxlen_t value)
         break;
     }
     default: {
-        cpu->csr.hpmcounters[counter - 3] |= val;
+        cpu->csr.hpmcounters[counter - HPM_FIRST] |= val;
         break;
     }
     }
@@ -276,12 +276,25 @@ static rv_exc_t counter_clear(rv_cpu_t *cpu, csr_num_t csr, uxlen_t value)
         break;
     }
     default: {
-        cpu->csr.hpmcounters[counter - 3] &= ~val;
+        cpu->csr.hpmcounters[counter - HPM_FIRST] &= ~val;
         break;
     }
     }
 
     return rv_exc_none;
+}
+
+static void update_active_hpm(rv_csr_t *csr)
+{
+    uint32_t active = 0;
+
+    for (int i = 0; i < HPM_COUNT; i++) {
+        if (csr->hpmevents[i] != hpm_no_event) {
+            active |= UINT32_C(1) << (i + HPM_FIRST);
+        }
+    }
+
+    csr->hpm_active = active & ~csr->mcountinhibit;
 }
 
 #define mcountinhibit_mask (~UINT32_C(0b10))
@@ -297,6 +310,7 @@ static rv_exc_t mcountinhibit_write(rv_cpu_t *cpu, csr_num_t csr, uxlen_t value)
 {
     minimal_privilege(rv_mmode, cpu);
     cpu->csr.mcountinhibit = value & mcountinhibit_mask;
+    update_active_hpm(&cpu->csr);
     return rv_exc_none;
 }
 
@@ -304,6 +318,7 @@ static rv_exc_t mcountinhibit_set(rv_cpu_t *cpu, csr_num_t csr, uxlen_t value)
 {
     minimal_privilege(rv_mmode, cpu);
     cpu->csr.mcountinhibit |= value & mcountinhibit_mask;
+    update_active_hpm(&cpu->csr);
     return rv_exc_none;
 }
 
@@ -311,13 +326,14 @@ static rv_exc_t mcountinhibit_clear(rv_cpu_t *cpu, csr_num_t csr, uxlen_t value)
 {
     minimal_privilege(rv_mmode, cpu);
     cpu->csr.mcountinhibit &= ~(value & mcountinhibit_mask);
+    update_active_hpm(&cpu->csr);
     return rv_exc_none;
 }
 
 static rv_exc_t mhpmevent_read(rv_cpu_t *cpu, csr_num_t csr, uxlen_t *target)
 {
     minimal_privilege(rv_mmode, cpu);
-    int event = (csr & 0x1F) - 3;
+    int event = (csr & 0x1F) - HPM_FIRST;
     *target = cpu->csr.hpmevents[event];
     return rv_exc_none;
 }
@@ -325,10 +341,11 @@ static rv_exc_t mhpmevent_read(rv_cpu_t *cpu, csr_num_t csr, uxlen_t *target)
 static rv_exc_t mhpmevent_write(rv_cpu_t *cpu, csr_num_t csr, uxlen_t value)
 {
     minimal_privilege(rv_mmode, cpu);
-    int event = (csr & 0x1F) - 3;
+    int event = (csr & 0x1F) - HPM_FIRST;
 
     if (value < hpm_event_count) {
         cpu->csr.hpmevents[event] = value;
+        update_active_hpm(&cpu->csr);
     }
     return rv_exc_none;
 }
@@ -336,12 +353,13 @@ static rv_exc_t mhpmevent_write(rv_cpu_t *cpu, csr_num_t csr, uxlen_t value)
 static rv_exc_t mhpmevent_set(rv_cpu_t *cpu, csr_num_t csr, uxlen_t value)
 {
     minimal_privilege(rv_mmode, cpu);
-    int event = (csr & 0x1F) - 3;
+    int event = (csr & 0x1F) - HPM_FIRST;
 
     int val = cpu->csr.hpmevents[event] | value;
 
     if (val < hpm_event_count) {
         cpu->csr.hpmevents[event] = val;
+        update_active_hpm(&cpu->csr);
     }
     return rv_exc_none;
 }
@@ -349,12 +367,13 @@ static rv_exc_t mhpmevent_set(rv_cpu_t *cpu, csr_num_t csr, uxlen_t value)
 static rv_exc_t mhpmevent_clear(rv_cpu_t *cpu, csr_num_t csr, uxlen_t value)
 {
     minimal_privilege(rv_mmode, cpu);
-    int event = (csr & 0x1F) - 3;
+    int event = (csr & 0x1F) - HPM_FIRST;
 
     int val = cpu->csr.hpmevents[event] & ~value;
 
     if (val < hpm_event_count) {
         cpu->csr.hpmevents[event] = val;
+        update_active_hpm(&cpu->csr);
     }
 
     return rv_exc_none;

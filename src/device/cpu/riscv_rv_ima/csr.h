@@ -380,6 +380,12 @@ typedef enum {
     hpm_event_count // Last enum member holding the count
 } rv_csr_hpm_event_t;
 
+/** Number of the first programmable counter, after cycle, time, and instret */
+#define HPM_FIRST 3
+
+/** Number of programmable counters (hpmcounter3 to hpmcounter31) */
+#define HPM_COUNT (32 - HPM_FIRST)
+
 /**
  * Structure holding CSR data
  */
@@ -388,10 +394,17 @@ typedef struct {
     uint64_t cycle;
     uint64_t instret;
 
-    uint64_t hpmcounters[29];
+    uint64_t hpmcounters[HPM_COUNT];
 
     /* Event selectors */
-    uxlen_t hpmevents[29];
+    uxlen_t hpmevents[HPM_COUNT];
+
+    /*
+     * The counters that count some event and are not inhibited, with the same bits as in
+     * mcountinhibit. Computed when writing the event selectors and mcountinhibit, so that a
+     * processor step goes only through these counters.
+     */
+    uint32_t hpm_active;
 
     /* Machine-level registers */
 

@@ -120,6 +120,8 @@ alloc_device(char const *const type_string, char const *const device_name)
     dev->type = device_type;
     dev->name = safe_strdup(device_name);
     dev->data = NULL;
+    item_init(&dev->step_item);
+    item_init(&dev->step4k_item);
     item_init(&dev->item);
 
     return dev;
@@ -135,9 +137,40 @@ void free_device(device_t *dev)
     safe_free(dev);
 }
 
+/* Devices with a step and step4k function, in the order of device_list.
+   Searching device_list in the main loop would slow down the simulation. */
+static list_t step_devices = LIST_INITIALIZER;
+static list_t step4k_devices = LIST_INITIALIZER;
+
 void add_device(device_t *dev)
 {
     list_append(&device_list, &dev->item);
+
+    if (dev->type->step != NULL) {
+        list_append(&step_devices, &dev->step_item);
+    }
+
+    if (dev->type->step4k != NULL) {
+        list_append(&step4k_devices, &dev->step4k_item);
+    }
+}
+
+/** Call the step function of all devices that implement it */
+void dev_step_all(void)
+{
+    list_foreach(step_devices, device_t, step_item, dev)
+    {
+        dev->type->step(dev);
+    }
+}
+
+/** Call the step4k function of all devices that implement it */
+void dev_step4k_all(void)
+{
+    list_foreach(step4k_devices, device_t, step4k_item, dev)
+    {
+        dev->type->step4k(dev);
+    }
 }
 
 /** Test device according to the given filter condition.
@@ -155,16 +188,12 @@ static bool dev_match_to_filter(device_t *device, device_filter_t filter)
     switch (filter) {
     case DEVICE_FILTER_ALL:
         return true;
-    case DEVICE_FILTER_STEP:
-        return device->type->step != NULL;
-    case DEVICE_FILTER_STEP4K:
-        return device->type->step4k != NULL;
     case DEVICE_FILTER_MEMORY:
-        return (strcmp(device->type->name, "rom") == 0) || (strcmp(device->type->name, "rwm") == 0);
+        return device->type == &drom || device->type == &drwm;
     case DEVICE_FILTER_R4K_PROCESSOR:
-        return (strcmp(device->type->name, "dr4kcpu") == 0);
+        return device->type == &dr4kcpu;
     case DEVICE_FILTER_RV_PROCESSOR:
-        return (strcmp(device->type->name, "drvcpu") == 0);
+        return device->type == &drvcpu;
     default:
         die(ERR_INTERN, "Unexpected device filter");
     }
@@ -329,6 +358,14 @@ device_t *dev_by_name(const char *searched_name)
 void dev_remove(device_t *device)
 {
     list_remove(&device_list, &device->item);
+
+    if (device->type->step != NULL) {
+        list_remove(&step_devices, &device->step_item);
+    }
+
+    if (device->type->step4k != NULL) {
+        list_remove(&step4k_devices, &device->step4k_item);
+    }
 }
 
 /** Generic help generation

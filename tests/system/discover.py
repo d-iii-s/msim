@@ -45,6 +45,7 @@ class TestCase:
         self.msim_conf_appended = None
         self.msim_commands = None
         self.exit_code = 0
+        self.min_time_ms = 0
         self.bootloader_asm = None
         self.bootloader_lds = None
         self.kernel_asm = None
@@ -69,6 +70,7 @@ class TestCase:
             ))
         load_it('name')
         load_it('exit_code', int)
+        load_it('min_time_ms', int)
 
     def get_arch(self):
         return self.arch
@@ -78,6 +80,9 @@ class TestCase:
 
     def get_expected_exit_code(self):
         return self.exit_code
+
+    def get_min_time_ms(self):
+        return self.min_time_ms
 
     def get_target_filename(self):
         return self.internal_name.replace("/", "__").replace("-", "_") + f"__{self.arch}"
@@ -416,7 +421,11 @@ def print_bats(tests, output):
                 prefix = "exit_success=false "
             print(f"     {prefix}msim_run_sys \"{image_dir}\"", file=output)
         else:
-            print(f"    msim_run_code \"{image_dir}\"", file=output)
+            prefix = ""
+            if test.get_min_time_ms() != 0:
+                prefix = f"min_time_ms={test.get_min_time_ms()} "
+
+            print(f"    {prefix}msim_run_code \"{image_dir}\"", file=output)
         print("}\n", file=output)
 
 def main():

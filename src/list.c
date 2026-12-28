@@ -134,6 +134,7 @@ void list_insert_after(item_t *anchor, item_t *item)
         item->list = anchor->list;
         item->prev = anchor;
         item->next = anchor->next;
+        anchor->next->prev = item;
         anchor->next = item;
     }
 }

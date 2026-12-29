@@ -157,34 +157,14 @@ static bool rx_queue_full(const dcan_rx_queue_t *q)
     return q->count >= DCAN_RX_QUEUE_SIZE;
 }
 
-/**
- * Push a frame into the RX queue in CAN priority order (lower ID first).
- * Drops the frame silently if the queue is full.
- */
+/** Append a frame to the RX queue. Drops the frame if the queue is full. */
 static void rx_queue_push(dcan_rx_queue_t *q, const can_frame_t *frame)
 {
     if (rx_queue_full(q)) {
         return;
     }
 
-    //
-    // Find insertion point: walk from tail backwards to maintain
-    // lowest-ID-first ordering (CAN arbitration priority).
-    //
-    unsigned int pos = q->tail;
-    unsigned int moved = 0;
-
-    while (moved < q->count) {
-        unsigned int prev = (pos + DCAN_RX_QUEUE_SIZE - 1) % DCAN_RX_QUEUE_SIZE;
-        if (q->frames[prev].id <= frame->id) {
-            break; /* Existing frame has equal or higher priority */
-        }
-        q->frames[pos] = q->frames[prev];
-        pos = prev;
-        moved++;
-    }
-
-    q->frames[pos] = *frame;
+    q->frames[q->tail] = *frame;
     q->tail = (q->tail + 1) % DCAN_RX_QUEUE_SIZE;
     q->count++;
 }

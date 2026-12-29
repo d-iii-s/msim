@@ -4,13 +4,13 @@ CAN controller "can1" at 0x10002000 intr 2 node_id 2 bus "busB"
                    0                    0          0
 
 Bus statistics:
-[bus       ] [nodes] [tx frames         ] [dropped           ] [invalid           ]
-busA             1                    0                    0                    0
-busB             1                    0                    0                    0
+[bus       ] [nodes] [tx frames         ] [dropped           ]
+busA             1                    0                    0
+busB             1                    0                    0
 [tx count          ] [rx count          ] [rx queued]
                    0                    0          0
 
 Bus statistics:
-[bus       ] [nodes] [tx frames         ] [dropped           ] [invalid           ]
-busA             1                    0                    0                    0
-busB             1                    0                    0                    0
+[bus       ] [nodes] [tx frames         ] [dropped           ]
+busA             1                    0                    0
+busB             1                    0                    0

@@ -79,9 +79,8 @@ typedef struct {
     uint64_t rx_count;
 
     /* Bus connection */
-    char *bus_name;
     can_bus_t *bus;
-    can_bus_node_t *bus_node;
+    can_bus_node_t bus_node;
 } dcan_data_t;
 
 static bool rx_queue_empty(const dcan_rx_queue_t *q)
@@ -188,9 +187,7 @@ static void dcan_rx_callback(void *ctx, const can_frame_t *frame)
 
             // Drop frame if this mailbox's RX queue is full
             if (rx_queue_full(&mb->rx_queue)) {
-                if (data->bus != NULL) {
-                    data->bus->stats.dropped_frames++;
-                }
+                can_bus_count_dropped_frame(data->bus);
                 continue;
             }
 
@@ -200,7 +197,7 @@ static void dcan_rx_callback(void *ctx, const can_frame_t *frame)
 
             // Pre-populate shadow registers when this is the first queued frame
             if (mb->rx_queue.count == 1) {
-                mb->mb_id = frame->id | frame->flags;
+                mb->mb_id = can_frame_get_id_with_flags(frame);
                 mb->mb_dlc = frame->dlc;
             }
         }
@@ -219,11 +216,11 @@ static void dcan_rx_callback(void *ctx, const can_frame_t *frame)
             data->rx_count++;
             any_received = true;
             if (mb->rx_queue.count == 1) {
-                mb->mb_id = frame->id | frame->flags;
+                mb->mb_id = can_frame_get_id_with_flags(frame);
                 mb->mb_dlc = frame->dlc;
             }
-        } else if (data->bus != NULL) {
-            data->bus->stats.dropped_frames++;
+        } else {
+            can_bus_count_dropped_frame(data->bus);
         }
     }
 
@@ -300,12 +297,11 @@ static bool dcan_init(token_t *parm, device_t *dev)
         memset(&data->mb[i], 0, sizeof(dcan_mailbox_t));
     }
 
-    data->bus_name = safe_strdup(bus_name);
     data->bus = can_bus_get_or_create(bus_name);
-    data->bus_node = can_bus_register(data->bus, dcan_rx_callback, data);
+    can_bus_register(data->bus, &data->bus_node, dcan_rx_callback, data);
 
     printf("CAN controller \"%s\" at %#" PRIx64 " intr %u node_id %u bus \"%s\"\n",
-            dev->name, data->addr, data->intno, data->node_id, data->bus_name);
+            dev->name, data->addr, data->intno, data->node_id, can_bus_get_name(data->bus));
 
     return true;
 }
@@ -316,7 +312,7 @@ static bool dcan_info(token_t *parm, device_t *dev)
 
     printf("[address    ] [int] [bus       ] [master] [status] [mb_sel]\n");
     printf("%#12" PRIx64 " %-5u %-11s %#08x %#08x %7u\n",
-            data->addr, data->intno, data->bus_name,
+            data->addr, data->intno, can_bus_get_name(data->bus),
             data->master, data->status, data->mb_select);
 
     printf("\n  [mb] [config] [id      ] [dlc] [filter  ] [fmask   ] [rx_q]\n");
@@ -354,12 +350,8 @@ static void dcan_done(device_t *dev)
 {
     dcan_data_t *data = (dcan_data_t *) dev->data;
 
-    if (data->bus != NULL && data->bus_node != NULL) {
-        can_bus_unregister(data->bus, data->bus_node);
-        data->bus_node = NULL;
-    }
+    can_bus_unregister(data->bus, &data->bus_node);
 
-    safe_free(data->bus_name);
     safe_free(dev->data);
 }
 
@@ -409,20 +401,14 @@ static void dcan_read32(unsigned int procno, device_t *dev, ptr36_t addr,
         //
         can_frame_t frame;
         if (rx_queue_pop(&mb->rx_queue, &frame)) {
-            mb->mb_data_lo = frame.data[0]
-                    | ((uint32_t) frame.data[1] << 8)
-                    | ((uint32_t) frame.data[2] << 16)
-                    | ((uint32_t) frame.data[3] << 24);
-            mb->mb_data_hi = frame.data[4]
-                    | ((uint32_t) frame.data[5] << 8)
-                    | ((uint32_t) frame.data[6] << 16)
-                    | ((uint32_t) frame.data[7] << 24);
+            mb->mb_data_lo = can_frame_get_data32(&frame, 0);
+            mb->mb_data_hi = can_frame_get_data32(&frame, 1);
 
             //
             // MB_LAST_ID / MB_LAST_DLC capture the just-dequeued frame so
             // the driver can identify it after calling MB_DATA_LO read.
             //
-            mb->mb_last_id = frame.id | frame.flags;
+            mb->mb_last_id = can_frame_get_id_with_flags(&frame);
             mb->mb_last_dlc = frame.dlc;
 
             //
@@ -434,7 +420,7 @@ static void dcan_read32(unsigned int procno, device_t *dev, ptr36_t addr,
             //
             if (!rx_queue_empty(&mb->rx_queue)) {
                 const can_frame_t *head = &mb->rx_queue.frames[mb->rx_queue.head];
-                mb->mb_id = head->id | head->flags;
+                mb->mb_id = can_frame_get_id_with_flags(head);
                 mb->mb_dlc = head->dlc;
             }
 
@@ -565,26 +551,17 @@ static void dcan_write32(unsigned int procno, device_t *dev, ptr36_t addr,
 
             // Build the CAN frame
             can_frame_t frame;
-            frame.flags = mb->mb_id & (CAN_FRAME_EFF | CAN_FRAME_RTR);
-            frame.id = mb->mb_id & (frame.flags & CAN_FRAME_EFF ? CAN_EXT_ID_MAX : CAN_STD_ID_MAX);
+            can_frame_set_id_with_flags(&frame, mb->mb_id & ~CAN_FRAME_ERR);
             frame.dlc = (uint8_t) mb->mb_dlc;
 
-            // Pack low 4 bytes
-            frame.data[0] = (uint8_t) (mb->mb_data_lo & 0xFF);
-            frame.data[1] = (uint8_t) ((mb->mb_data_lo >> 8) & 0xFF);
-            frame.data[2] = (uint8_t) ((mb->mb_data_lo >> 16) & 0xFF);
-            frame.data[3] = (uint8_t) ((mb->mb_data_lo >> 24) & 0xFF);
-            // Pack high 4 bytes
-            frame.data[4] = (uint8_t) (mb->mb_data_hi & 0xFF);
-            frame.data[5] = (uint8_t) ((mb->mb_data_hi >> 8) & 0xFF);
-            frame.data[6] = (uint8_t) ((mb->mb_data_hi >> 16) & 0xFF);
-            frame.data[7] = (uint8_t) ((mb->mb_data_hi >> 24) & 0xFF);
+            can_frame_set_data32(&frame, 0, mb->mb_data_lo);
+            can_frame_set_data32(&frame, 1, mb->mb_data_hi);
 
             // Transmit on the shared bus
             if (data->master & MASTER_LOOPBACK) {
                 can_bus_transmit_loopback(data->bus, &frame);
             } else {
-                can_bus_transmit(data->bus, data->bus_node, &frame);
+                can_bus_transmit(data->bus, &data->bus_node, &frame);
             }
 
             data->tx_count++;

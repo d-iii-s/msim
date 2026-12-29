@@ -39,9 +39,8 @@ typedef enum {
 } dvcan_mode_t;
 
 typedef struct {
-    char *bus_name;
     can_bus_t *bus;
-    can_bus_node_t *bus_node;
+    can_bus_node_t bus_node;
 
     dvcan_mode_t mode;
     bool logging; /**< Print frames to MSIM console */
@@ -63,24 +62,15 @@ static void dvcan_log_frame(const dvcan_data_t *data, const char *dir,
         return;
     }
 
-    uint32_t data_lo = frame->data[0]
-            | ((uint32_t) frame->data[1] << 8)
-            | ((uint32_t) frame->data[2] << 16)
-            | ((uint32_t) frame->data[3] << 24);
-
     printf("[%s:%s] ID=%#05x DLC=%u flags=%s%s data=%08x",
-            data->bus_name, dir,
+            can_bus_get_name(data->bus), dir,
             frame->id, frame->dlc,
             (frame->flags & CAN_FRAME_EFF) ? "EFF " : "",
             (frame->flags & CAN_FRAME_RTR) ? "RTR " : "",
-            data_lo);
+            can_frame_get_data32(frame, 0));
 
-    if (frame->dlc > 4) {
-        uint32_t data_hi = frame->data[4]
-                | ((uint32_t) frame->data[5] << 8)
-                | ((uint32_t) frame->data[6] << 16)
-                | ((uint32_t) frame->data[7] << 24);
-        printf(" %08x", data_hi);
+    if (frame->dlc > sizeof(uint32_t)) {
+        printf(" %08x", can_frame_get_data32(frame, 1));
     }
 
     printf("\n");
@@ -98,7 +88,7 @@ static void dvcan_rx_callback(void *ctx, const can_frame_t *frame)
         // Retransmit the frame; this node is the sender, so other nodes
         // (including the original sender) will receive it.
         //
-        can_bus_transmit(data->bus, data->bus_node, frame);
+        can_bus_transmit(data->bus, &data->bus_node, frame);
         data->tx_count++;
         dvcan_log_frame(data, "TX", frame);
     }
@@ -119,7 +109,7 @@ static void dvcan_step4k(device_t *dev)
     }
 
     // Time to transmit
-    can_bus_transmit(data->bus, data->bus_node, &data->tx_frame);
+    can_bus_transmit(data->bus, &data->bus_node, &data->tx_frame);
     data->tx_count++;
     dvcan_log_frame(data, "TX", &data->tx_frame);
     data->counter_4k = data->period_4k;
@@ -181,13 +171,9 @@ static bool dvcan_init(token_t *parm, device_t *dev)
             }
             period_4k = (unsigned int) parm_uint_next(&parm);
 
-            tx_frame.flags = (uint32_t) raw_id & (CAN_FRAME_EFF | CAN_FRAME_RTR);
-            tx_frame.id = (uint32_t) raw_id & (tx_frame.flags & CAN_FRAME_EFF ? CAN_EXT_ID_MAX : CAN_STD_ID_MAX);
+            can_frame_set_id_with_flags(&tx_frame, (uint32_t) raw_id & ~CAN_FRAME_ERR);
             tx_frame.dlc = (uint8_t) (dlc > CAN_MAX_DLC ? CAN_MAX_DLC : dlc);
-            tx_frame.data[0] = (uint8_t) (data_lo & 0xFF);
-            tx_frame.data[1] = (uint8_t) ((data_lo >> 8) & 0xFF);
-            tx_frame.data[2] = (uint8_t) ((data_lo >> 16) & 0xFF);
-            tx_frame.data[3] = (uint8_t) ((data_lo >> 24) & 0xFF);
+            can_frame_set_data32(&tx_frame, 0, (uint32_t) data_lo);
         } else {
             error("dvcan: unknown mode \"%s\" (passive|echo|periodic)", mode_str);
             return false;
@@ -197,9 +183,8 @@ static bool dvcan_init(token_t *parm, device_t *dev)
     dvcan_data_t *data = safe_malloc_t(dvcan_data_t);
     dev->data = data;
 
-    data->bus_name = safe_strdup(bus_name);
     data->bus = can_bus_get_or_create(bus_name);
-    data->bus_node = can_bus_register(data->bus, dvcan_rx_callback, data);
+    can_bus_register(data->bus, &data->bus_node, dvcan_rx_callback, data);
     data->mode = mode;
     data->logging = false;
     data->tx_frame = tx_frame;
@@ -210,7 +195,7 @@ static bool dvcan_init(token_t *parm, device_t *dev)
 
     static const char *const mode_names[] = { "passive", "echo", "periodic" };
     printf("Virtual CAN node \"%s\" on bus \"%s\" mode=%s\n",
-            dev->name, data->bus_name, mode_names[mode]);
+            dev->name, can_bus_get_name(data->bus), mode_names[mode]);
 
     return true;
 }
@@ -222,7 +207,7 @@ static bool dvcan_info(token_t *parm, device_t *dev)
 
     printf("[bus       ] [mode    ] [tx count          ] [rx count          ]\n");
     printf("%-11s %-9s %20" PRIu64 " %20" PRIu64 "\n",
-            data->bus_name, mode_names[data->mode],
+            can_bus_get_name(data->bus), mode_names[data->mode],
             data->tx_count, data->rx_count);
 
     return true;
@@ -282,20 +267,13 @@ static bool dvcan_send(token_t *parm, device_t *dev)
     can_frame_t frame;
     memset(&frame, 0, sizeof(frame));
 
-    frame.flags = (uint32_t) raw_id & (CAN_FRAME_EFF | CAN_FRAME_RTR);
-    frame.id = (uint32_t) raw_id & (frame.flags & CAN_FRAME_EFF ? CAN_EXT_ID_MAX : CAN_STD_ID_MAX);
+    can_frame_set_id_with_flags(&frame, (uint32_t) raw_id & ~CAN_FRAME_ERR);
     frame.dlc = (uint8_t) (dlc > CAN_MAX_DLC ? CAN_MAX_DLC : dlc);
 
-    frame.data[0] = (uint8_t) (data_lo & 0xFF);
-    frame.data[1] = (uint8_t) ((data_lo >> 8) & 0xFF);
-    frame.data[2] = (uint8_t) ((data_lo >> 16) & 0xFF);
-    frame.data[3] = (uint8_t) ((data_lo >> 24) & 0xFF);
-    frame.data[4] = (uint8_t) (data_hi & 0xFF);
-    frame.data[5] = (uint8_t) ((data_hi >> 8) & 0xFF);
-    frame.data[6] = (uint8_t) ((data_hi >> 16) & 0xFF);
-    frame.data[7] = (uint8_t) ((data_hi >> 24) & 0xFF);
+    can_frame_set_data32(&frame, 0, (uint32_t) data_lo);
+    can_frame_set_data32(&frame, 1, (uint32_t) data_hi);
 
-    can_bus_transmit(data->bus, data->bus_node, &frame);
+    can_bus_transmit(data->bus, &data->bus_node, &frame);
     data->tx_count++;
     dvcan_log_frame(data, "TX", &frame);
 
@@ -306,12 +284,8 @@ static void dvcan_done(device_t *dev)
 {
     dvcan_data_t *data = (dvcan_data_t *) dev->data;
 
-    if (data->bus != NULL && data->bus_node != NULL) {
-        can_bus_unregister(data->bus, data->bus_node);
-        data->bus_node = NULL;
-    }
+    can_bus_unregister(data->bus, &data->bus_node);
 
-    safe_free(data->bus_name);
     safe_free(dev->data);
 }
 

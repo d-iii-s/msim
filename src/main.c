@@ -24,6 +24,7 @@
 #include "debug/breakpoint.h"
 #include "debug/dap.h"
 #include "debug/gdb.h"
+#include "device/can_bus.h"
 #include "device/cpu/general_cpu.h"
 #include "device/cpu/mips_r4000/cpu.h"
 #include "device/cpu/mips_r4000/debug.h"
@@ -429,6 +430,9 @@ static void cleanup()
     if (dev != NULL) {
         free_device(dev);
     }
+
+    can_bus_cleanup();
+
     if (dap_enabled) {
         dap_close();
     }

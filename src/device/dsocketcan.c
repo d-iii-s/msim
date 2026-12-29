@@ -51,9 +51,8 @@
 
 typedef struct {
     char *iface_name; /**< SocketCAN interface (e.g. "vcan0") */
-    char *bus_name; /**< MSIM internal bus name */
     can_bus_t *bus;
-    can_bus_node_t *bus_node;
+    can_bus_node_t bus_node;
 
 #ifdef __linux__
     int sock_fd; /**< Raw SocketCAN socket, or -1 if not open */
@@ -76,7 +75,7 @@ static void dsocketcan_rx_callback(void *ctx, const can_frame_t *frame)
     struct can_frame cf;
     memset(&cf, 0, sizeof(cf));
 
-    cf.can_id = frame->id | frame->flags;
+    cf.can_id = can_frame_get_id_with_flags(frame);
     cf.can_dlc = (frame->dlc <= CAN_MAX_DLC) ? frame->dlc : CAN_MAX_DLC;
     memcpy(cf.data, frame->data, cf.can_dlc);
 
@@ -110,12 +109,11 @@ static void dsocketcan_step4k(device_t *dev)
         }
 
         can_frame_t frame;
-        frame.flags = cf.can_id & (CAN_FRAME_EFF | CAN_FRAME_RTR | CAN_FRAME_ERR);
-        frame.id = cf.can_id & (frame.flags & CAN_FRAME_EFF ? CAN_EXT_ID_MAX : CAN_STD_ID_MAX);
+        can_frame_set_id_with_flags(&frame, cf.can_id);
         frame.dlc = (cf.can_dlc <= CAN_MAX_DLC) ? cf.can_dlc : CAN_MAX_DLC;
         memcpy(frame.data, cf.data, frame.dlc);
 
-        can_bus_transmit(data->bus, data->bus_node, &frame);
+        can_bus_transmit(data->bus, &data->bus_node, &frame);
         data->rx_count++;
     }
 #else
@@ -144,9 +142,8 @@ static bool dsocketcan_init(token_t *parm, device_t *dev)
     dev->data = data;
 
     data->iface_name = safe_strdup(iface);
-    data->bus_name = safe_strdup(bus_name);
     data->bus = can_bus_get_or_create(bus_name);
-    data->bus_node = can_bus_register(data->bus, dsocketcan_rx_callback, data);
+    can_bus_register(data->bus, &data->bus_node, dsocketcan_rx_callback, data);
     data->tx_count = 0;
     data->rx_count = 0;
 
@@ -156,9 +153,8 @@ static bool dsocketcan_init(token_t *parm, device_t *dev)
     int sock = socket(PF_CAN, SOCK_RAW, CAN_RAW);
     if (sock < 0) {
         error("dsocketcan: socket() failed: %s", strerror(errno));
-        can_bus_unregister(data->bus, data->bus_node);
+        can_bus_unregister(data->bus, &data->bus_node);
         safe_free(data->iface_name);
-        safe_free(data->bus_name);
         safe_free(data);
         dev->data = NULL;
         return false;
@@ -172,9 +168,8 @@ static bool dsocketcan_init(token_t *parm, device_t *dev)
         error("dsocketcan: interface \"%s\" not found: %s",
                 iface, strerror(errno));
         close(sock);
-        can_bus_unregister(data->bus, data->bus_node);
+        can_bus_unregister(data->bus, &data->bus_node);
         safe_free(data->iface_name);
-        safe_free(data->bus_name);
         safe_free(data);
         dev->data = NULL;
         return false;
@@ -188,9 +183,8 @@ static bool dsocketcan_init(token_t *parm, device_t *dev)
     if (bind(sock, (struct sockaddr *) &saddr, sizeof(saddr)) < 0) {
         error("dsocketcan: bind() failed: %s", strerror(errno));
         close(sock);
-        can_bus_unregister(data->bus, data->bus_node);
+        can_bus_unregister(data->bus, &data->bus_node);
         safe_free(data->iface_name);
-        safe_free(data->bus_name);
         safe_free(data);
         dev->data = NULL;
         return false;
@@ -218,7 +212,7 @@ static bool dsocketcan_info(token_t *parm, device_t *dev)
     dsocketcan_data_t *data = (dsocketcan_data_t *) dev->data;
 
     printf("[iface ] [bus        ]\n");
-    printf("%-8s %-12s\n", data->iface_name, data->bus_name);
+    printf("%-8s %-12s\n", data->iface_name, can_bus_get_name(data->bus));
 
     return true;
 }
@@ -238,9 +232,7 @@ static void dsocketcan_done(device_t *dev)
 {
     dsocketcan_data_t *data = (dsocketcan_data_t *) dev->data;
 
-    if (data->bus != NULL && data->bus_node != NULL) {
-        can_bus_unregister(data->bus, data->bus_node);
-    }
+    can_bus_unregister(data->bus, &data->bus_node);
 
 #ifdef __linux__
     if (data->sock_fd >= 0) {
@@ -250,7 +242,6 @@ static void dsocketcan_done(device_t *dev)
 #endif
 
     safe_free(data->iface_name);
-    safe_free(data->bus_name);
     safe_free(dev->data);
 }
 

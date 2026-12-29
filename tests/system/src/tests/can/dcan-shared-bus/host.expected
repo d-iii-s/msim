@@ -4,5 +4,5 @@ CAN controller "can1" at 0x10002000 intr 2 node_id 2 bus "default"
                    0                    0          0
 
 Bus statistics:
-[bus       ] [nodes] [tx frames         ] [dropped           ] [invalid           ]
-default          2                    0                    0                    0
+[bus       ] [nodes] [tx frames         ] [dropped           ]
+default          2                    0                    0

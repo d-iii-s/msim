@@ -1,0 +1,24 @@
+Virtual CAN node "sender" on bus "bus0" mode=passive
+Virtual CAN node "echo0" on bus "bus0" mode=echo
+Virtual CAN node "other" on bus "bus1" mode=passive
+Frame logging enabled for "sender"
+Frame logging enabled for "echo0"
+Frame logging enabled for "other"
+[bus0:RX] ID=0x123 DLC=4 flags= data=44332211
+[bus0:RX] ID=0x123 DLC=4 flags= data=44332211
+[bus0:TX] ID=0x123 DLC=4 flags= data=44332211
+[bus0:TX] ID=0x123 DLC=4 flags= data=44332211
+[bus0:RX] ID=0x124 DLC=2 flags= data=00002211
+[bus0:RX] ID=0x124 DLC=2 flags= data=00002211
+[bus0:TX] ID=0x124 DLC=2 flags= data=00002211
+[bus0:TX] ID=0x124 DLC=2 flags= data=00002211
+[bus0:RX] ID=0x1fffffff DLC=8 flags=EFF  data=44332211 88776655
+[bus0:RX] ID=0x1fffffff DLC=8 flags=EFF  data=44332211 88776655
+[bus0:TX] ID=0x1fffffff DLC=8 flags=EFF  data=44332211 88776655
+[bus0:TX] ID=0x1fffffff DLC=8 flags=EFF  data=44332211 88776655
+[bus       ] [mode    ] [tx count          ] [rx count          ]
+bus0        passive                      3                    3
+[bus       ] [mode    ] [tx count          ] [rx count          ]
+bus0        echo                         3                    3
+[bus       ] [mode    ] [tx count          ] [rx count          ]
+bus1        passive                      0                    0

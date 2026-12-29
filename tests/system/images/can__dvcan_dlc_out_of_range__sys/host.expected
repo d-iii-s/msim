@@ -1,0 +1,5 @@
+Virtual CAN node "v0" on bus "default" mode=passive
+<msim> Error in msim.conf on line 2:
+dvcan: DLC out of range 0..8
+<msim> Fault in msim.conf on line 2:
+Error in configuration file

@@ -1,0 +1,4 @@
+Virtual CAN node "v0" on bus "default" mode=periodic
+[  name  ] [  type  ] [ parameters...
+v0         dvcan      [bus       ] [mode    ] [tx count          ] [rx count          ]
+default     periodic                     0                    0

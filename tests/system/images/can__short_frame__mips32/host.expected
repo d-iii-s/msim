@@ -1,0 +1,5 @@
+CAN controller "can0" at 0x10001000 intr 1 node_id 1 bus "default"
+CAN controller "can1" at 0x10002000 intr 2 node_id 2 bus "default"
+<msim> Alert: XHLT: Machine halt
+
+Cycles: 45

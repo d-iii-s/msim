@@ -1,0 +1,13 @@
+Virtual CAN node "echo0" on bus "default" mode=echo
+Virtual CAN node "echo1" on bus "default" mode=echo
+Virtual CAN node "sender" on bus "default" mode=passive
+Frame logging enabled for "sender"
+[default:RX] ID=0x100 DLC=1 flags= data=00000011
+[default:RX] ID=0x100 DLC=1 flags= data=00000011
+[default:TX] ID=0x100 DLC=1 flags= data=00000011
+[bus       ] [mode    ] [tx count          ] [rx count          ]
+default     echo                         1                    2
+[bus       ] [mode    ] [tx count          ] [rx count          ]
+default     echo                         1                    2
+[bus       ] [mode    ] [tx count          ] [rx count          ]
+default     passive                      1                    2

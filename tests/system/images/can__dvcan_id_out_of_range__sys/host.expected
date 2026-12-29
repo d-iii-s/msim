@@ -1,0 +1,5 @@
+Virtual CAN node "v0" on bus "default" mode=passive
+<msim> Error in msim.conf on line 2:
+dvcan: frame ID 0x800 out of range (set bit 31 for an extended frame)
+<msim> Fault in msim.conf on line 2:
+Error in configuration file

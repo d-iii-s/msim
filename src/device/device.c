@@ -23,6 +23,7 @@
 #include "../fault.h"
 #include "../main.h"
 #include "../utils.h"
+#include "dcan.h"
 #include "dcycle.h"
 #include "ddisk.h"
 #include "device.h"
@@ -32,7 +33,9 @@
 #include "dorder.h"
 #include "dprinter.h"
 #include "dr4kcpu.h"
+#include "dsocketcan.h"
 #include "dtime.h"
+#include "dvcan.h"
 #include "mem.h"
 
 /** This is necessary evil... */
@@ -59,7 +62,10 @@ static device_type_t const *const device_types[] = {
     &dnomem,
     &ddisk,
     &dtime,
-    &dlcd
+    &dlcd,
+    &dcan,
+    &dsocketcan,
+    &dvcan
 };
 
 /* List of all devices */

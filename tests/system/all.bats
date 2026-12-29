@@ -33,6 +33,98 @@ load "common"
     msim_run_code "images/basic__tracing__riscv32"
 }
 
+@test "MIPS 32: can/acknowledge-receive" {
+    msim_run_code "images/can__acknowledge_receive__mips32"
+}
+
+@test "SYSTEM: can/dcan-create" {
+     msim_run_sys "images/can__dcan_create__sys"
+}
+
+@test "SYSTEM: can/dcan-custom-bus" {
+     msim_run_sys "images/can__dcan_custom_bus__sys"
+}
+
+@test "SYSTEM: can/dcan-interrupt-out-of-range" {
+     exit_success=false msim_run_sys "images/can__dcan_interrupt_out_of_range__sys"
+}
+
+@test "SYSTEM: can/dcan-missing-address" {
+     exit_success=false msim_run_sys "images/can__dcan_missing_address__sys"
+}
+
+@test "SYSTEM: can/dcan-missing-interrupt" {
+     exit_success=false msim_run_sys "images/can__dcan_missing_interrupt__sys"
+}
+
+@test "SYSTEM: can/dcan-receive-order" {
+     msim_run_sys "images/can__dcan_receive_order__sys"
+}
+
+@test "SYSTEM: can/dcan-separate-buses" {
+     msim_run_sys "images/can__dcan_separate_buses__sys"
+}
+
+@test "SYSTEM: can/dcan-shared-bus" {
+     msim_run_sys "images/can__dcan_shared_bus__sys"
+}
+
+@test "SYSTEM: can/dvcan-dlc-out-of-range" {
+     exit_success=false msim_run_sys "images/can__dvcan_dlc_out_of_range__sys"
+}
+
+@test "SYSTEM: can/dvcan-echo" {
+     msim_run_sys "images/can__dvcan_echo__sys"
+}
+
+@test "SYSTEM: can/dvcan-echo-nodes" {
+     msim_run_sys "images/can__dvcan_echo_nodes__sys"
+}
+
+@test "SYSTEM: can/dvcan-id-out-of-range" {
+     exit_success=false msim_run_sys "images/can__dvcan_id_out_of_range__sys"
+}
+
+@test "SYSTEM: can/dvcan-passive" {
+     msim_run_sys "images/can__dvcan_passive__sys"
+}
+
+@test "MIPS 32: can/dvcan-period" {
+    msim_run_code "images/can__dvcan_period__mips32"
+}
+
+@test "SYSTEM: can/dvcan-period-zero" {
+     exit_success=false msim_run_sys "images/can__dvcan_period_zero__sys"
+}
+
+@test "SYSTEM: can/dvcan-periodic" {
+     msim_run_sys "images/can__dvcan_periodic__sys"
+}
+
+@test "SYSTEM: can/dvcan-unknown-mode" {
+     exit_success=false msim_run_sys "images/can__dvcan_unknown_mode__sys"
+}
+
+@test "MIPS 32: can/interrupt-enable" {
+    msim_run_code "images/can__interrupt_enable__mips32"
+}
+
+@test "MIPS 32: can/loopback" {
+    msim_run_code "images/can__loopback__mips32"
+}
+
+@test "MIPS 32: can/send-after-receive" {
+    msim_run_code "images/can__send_after_receive__mips32"
+}
+
+@test "MIPS 32: can/short-frame" {
+    msim_run_code "images/can__short_frame__mips32"
+}
+
+@test "SYSTEM: can/virtual-nodes" {
+     msim_run_sys "images/can__virtual_nodes__sys"
+}
+
 @test "MIPS 32: dnomem/break" {
     msim_run_code "images/dnomem__break__mips32"
 }

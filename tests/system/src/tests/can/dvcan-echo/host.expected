@@ -1,0 +1,4 @@
+Virtual CAN node "v0" on bus "default" mode=echo
+[  name  ] [  type  ] [ parameters...
+v0         dvcan      [bus       ] [mode    ] [tx count          ] [rx count          ]
+default     echo                         0                    0

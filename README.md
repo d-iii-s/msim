@@ -38,6 +38,7 @@ MSIM provides the following features (among others):
   * Sv39 virtual address translation with TLB simulation
 * simple debugging features (including disassembling, register content dump)
 * several simple hardware devices
+* simulated CAN bus, which can be connected to CAN interfaces of a Linux host
 * various hardware-manipulating commands
 * widely configurable memory mapping of devices
 * script-like start-up configuration file

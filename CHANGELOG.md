@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+* Add a simulated CAN bus with a CAN controller (`dcan`), a virtual node (`dvcan`), and a bridge to Linux SocketCAN (`dsocketcan`) (see #125, @1Kori256, @lbulej)
 * Tests: add `msim.commands` for interactive changes (see #120, @lbulej)
 
 ### Changed

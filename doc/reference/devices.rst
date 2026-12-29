@@ -922,14 +922,14 @@ CAN controller ``dcan``
 
 The ``dcan`` device emulates a simplified CAN (Controller Area Network)
 controller operating at the object layer.  Multiple ``dcan`` instances placed
-on the same named bus can exchange CAN frames.  Each controller has a single
-configurable mailbox that supports transmission and reception.
+on the same named bus can exchange CAN frames.  Each controller has four
+mailboxes, which can be configured for transmission or reception.
 
 Initialization parameters: ``address`` ``intno`` ``[bus]``
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 ``address``
-   Physical address of the register block (7 registers, 28 bytes).
+   Physical address of the register block (13 registers, 52 bytes), aligned to 8 bytes.
 ``intno``
    Interrupt number asserted when a frame is received.
 ``bus``
@@ -950,7 +950,7 @@ Registers
    "
    "+0x04",4,STATUS,read,"Status register.
 
-   - bit 0 (BUSY): controller is processing a reset
+   - bit 0 (BUSY): the controller is processing a reset; after requesting a reset, wait until the bit is 0 before using the controller
    - bit 1 (ERROR): an error occurred
    - bit 2 (INT_PENDING): interrupt is pending
    - bit 3 (RX_AVAIL): one or more received frames are queued
@@ -972,7 +972,25 @@ Registers
    ,,,write,"Data length code (0–8) of the frame to send."
    "+0x1C",4,MB_FILTER,read/write,"RX ID filter value.  Only frames where ``(frame_id & MB_FMASK) == (MB_FILTER & MB_FMASK)`` are accepted into the RX queue."
    "+0x20",4,MB_FMASK,read/write,"RX ID filter mask.  Each set bit selects a bit position that must match between the incoming frame ID and MB_FILTER.  Set to 0x7FF for exact 11-bit match, or 0 to accept all frames (default)."
-   "+0x24",4,MB_SELECT,read/write,"Active mailbox selector (0–3).  All mailbox register accesses (MB_CONFIG through MB_FMASK) operate on the selected mailbox.  Each mailbox has independent config, data, ID, DLC, filter, and RX queue.  Defaults to 0.  Writes of values >= 4 are ignored."
+   "+0x24",4,MB_SELECT,read/write,"Active mailbox selector (0–3).  All accesses to mailbox registers (MB_CONFIG through MB_FMASK, MB_LAST_ID, and MB_LAST_DLC) operate on the selected mailbox.  Each mailbox has independent config, data, ID, DLC, filter, and RX queue.  Defaults to 0.  Writes of values >= 4 are ignored."
+   "+0x28",4,NODE_ID,read,"Node identifier, equal to the interrupt number."
+   "+0x2C",4,MB_LAST_ID,read,"Identifier of the frame returned by the last read of MB_DATA_LO, in the same format as MB_ID."
+   "+0x30",4,MB_LAST_DLC,read,"Data length code of the frame returned by the last read of MB_DATA_LO."
+
+Receiving frames
+^^^^^^^^^^^^^^^^
+
+A received frame is stored in the queue of every mailbox configured as
+RX | ACTIVE with a matching filter. Each queue has room for 8 frames, which
+are kept in the order of arrival. When the queue is full, new frames are
+dropped.
+
+If the controller is not enabled or no mailbox is configured as RX | ACTIVE,
+the frame is stored in mailbox 0 without using the filter, and RX_AVAIL is
+set in STATUS. This allows test configurations to send frames before the
+program starts, but a reset of the controller discards all stored frames. Real
+CAN controllers do not receive frames in this state, so drivers must not rely
+on it. Enable the controller and configure a mailbox before receiving frames.
 
 Commands
 ^^^^^^^^
@@ -982,7 +1000,7 @@ Commands
 ``info``
    Display controller configuration (address, interrupt, bus, register values).
 ``stat``
-   Display transmission and reception statistics.
+   Display the numbers of sent, received, and waiting frames, followed by the statistics of all CAN buses.
 
 Examples
 ^^^^^^^^
@@ -1031,8 +1049,8 @@ the MSIM bus; frames received from the MSIM bus are written to the socket.
 This enables communication with external CAN tools (``candump``,
 ``cansend``, ``can-utils``) or real CAN hardware via a Linux host.
 
-This device is only available on Linux and requires non-deterministic mode
-(``-n`` flag or ``set nondet true``).
+This device is only available on Linux and requires MSIM to be started with
+the ``-n`` option, which allows non-deterministic devices.
 
 The bridge limits the rate of frames from the interface, so that a simulated
 program has time to read each frame. The limit is one frame in 4096 simulation
@@ -1052,7 +1070,9 @@ Commands
 ``help [cmd]``
    Display a help text for the specified command or a list of available commands.
 ``info``
-   Display bridge configuration (interface, bus, socket status).
+   Display bridge configuration (interface, bus).
+``stat``
+   Display the numbers of transferred frames.
 
 Examples
 ^^^^^^^^
@@ -1067,7 +1087,6 @@ Set up a virtual CAN interface on the Linux host and bridge it into MSIM:
 
 .. code:: msim
 
-   [msim] set nondet true
    [msim] add dsocketcan bridge0 vcan0 default
 
 Now ``cansend vcan0 1A5#CAFEBABE`` from the host will deliver the frame
@@ -1119,6 +1138,11 @@ Commands
    Display a help text for the specified command or a list of available commands.
 ``info``
    Display node state (bus, mode, TX/RX counts).
+``log``
+   Enable or disable printing of transmitted and received frames.
+``send id data_lo dlc [data_hi]``
+   Transmit a single frame onto the bus.
+   Set bit 31 of ``id`` for an extended frame.
 
 Examples
 ^^^^^^^^
@@ -1161,8 +1185,7 @@ CAN bus and a Linux network interface of type ``can`` or ``vcan``.
    └────────────────────────────┘
 
 The bridge is non-deterministic by nature (it reads from a real network
-socket), so MSIM must be started with the ``-n`` flag or the
-``set nondet true`` command.
+socket), so MSIM must be started with the ``-n`` option.
 
 Prerequisites
 ^^^^^^^^^^^^^
@@ -1204,7 +1227,6 @@ Add the bridge device to ``msim.conf`` (or at the MSIM prompt):
 
 .. code:: msim
 
-   set nondet true
    add dsocketcan bridge0 vcan0 default
 
 Or from the MSIM interactive prompt after starting MSIM with ``-i -n``:
@@ -1257,7 +1279,6 @@ Replace ``vcan0`` with the actual interface name, e.g. ``can0``:
 
 .. code:: msim
 
-   set nondet true
    add dsocketcan bridge0 can0 default
 
 The same ``cansend`` / ``candump`` workflow applies.  Frames sent from
@@ -1278,11 +1299,10 @@ Full example: MSIM ↔ vcan0 with a dcan receiver
 
    .. code:: msim
 
-      set nondet true
       add dcan can0 0x91000000 1 default
       add dsocketcan bridge0 vcan0 default
 
-3. In the demo-os kernel, configure ``can0`` in receive mode and poll
+3. In the simulated kernel, configure ``can0`` in receive mode and poll
    ``STATUS_RX_AVAIL``.
 
 4. From the Linux host:
@@ -1298,7 +1318,8 @@ CAN Bus Troubleshooting Guide
 ------------------------------
 
 This section covers common problems encountered when using the MSIM CAN
-bus emulation and how to resolve them.
+bus emulation and how to resolve them. The examples use the register
+definitions from the driver example of the ``dcan`` device.
 
 No frames received (STATUS_RX_AVAIL never set)
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1307,44 +1328,37 @@ No frames received (STATUS_RX_AVAIL never set)
 
 **Possible causes and fixes:**
 
-1. *Controller not enabled.*  The ``MASTER`` register must have bit 0
-   (``MASTER_ENABLE``) set before frames can be received.  Always write
-   ``MASTER_ENABLE`` after reset:
+1. *Controller reset after receiving the frame.*  Writing RESET to
+   ``MASTER`` discards all stored frames.  Reset the controller before
+   other devices send frames:
 
    .. code:: c
 
-      can_wreg(&can0, CAN_REG_MASTER, MASTER_RESET);
-      can_wreg(&can0, CAN_REG_MASTER, MASTER_ENABLE);
+      MASTER = 0x02;                /* RESET */
+      MB_CONFIG = 0x06;             /* RX | ACTIVE */
+      MASTER = 0x01;                /* ENABLE */
 
-2. *No active RX mailbox.*  At least one mailbox must have
-   ``MB_CONFIG_RX | MB_CONFIG_ACTIVE`` set.  In the multi-mailbox model,
-   configure the desired mailbox before selecting a different one:
-
-   .. code:: c
-
-      can_dev_configure_rx(&can0);   /* MB_CONFIG = RX | ACTIVE */
-
-3. *Filter mismatch.*  If ``MB_FILTER`` and ``MB_FMASK`` are set, only
+2. *Filter mismatch.*  If ``MB_FILTER`` and ``MB_FMASK`` are set, only
    frames whose ID satisfies ``(id & mask) == (filter & mask)`` are
    accepted.  Check with ``can0 info`` at the MSIM prompt.
 
-4. *Sender not on the same bus.*  Verify that all ``dcan`` and ``dvcan``
+3. *Sender not on the same bus.*  Verify that all ``dcan`` and ``dvcan``
    devices use the same bus name in ``msim.conf``.
 
-5. *Wrong address.*  The base address in the kernel must match the one
+4. *Wrong address.*  The base address in the kernel must match the one
    in ``msim.conf``.  Cross-check ``add dcan can0 0x91000000 ...`` with
-   ``#define CAN0_BASE 0x91000000U``.
+   ``#define CAN_BASE 0x91000000``.
 
 Frames arrive but data is wrong
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 **Symptom:** ``STATUS_RX_AVAIL`` is set and ``MB_ID`` is correct, but
-``MB_DATA`` returns unexpected bytes.
+``MB_DATA_LO`` returns unexpected bytes.
 
 **Possible causes and fixes:**
 
-1. *TX vs RX mailbox.*  Reading ``MB_DATA`` from a TX-configured mailbox
-   returns the last value written for transmission, not a received frame.
+1. *TX vs RX mailbox.*  Reading ``MB_DATA_LO`` from a TX-configured
+   mailbox returns the last value written for transmission, not a received frame.
    Use separate mailboxes for TX and RX, or read only from an RX mailbox.
 
 2. *Data endianness.*  ``MB_DATA_LO`` holds bytes 0–3 packed
@@ -1353,6 +1367,11 @@ Frames arrive but data is wrong
 
 3. *DLC too small.*  Only the first DLC bytes of the data are valid.
    Check ``MB_LAST_DLC`` (offset +0x30) after reading ``MB_DATA_LO``.
+
+4. *Frame in a different mailbox.*  ``STATUS_RX_AVAIL`` is set if any
+   mailbox contains a frame.  Frames received before enabling the controller
+   and configuring an RX mailbox are in mailbox 0, see the description of
+   the ``dcan`` device.
 
 TX_DONE never set
 ^^^^^^^^^^^^^^^^^
@@ -1365,11 +1384,12 @@ mailbox is in TX mode:
 
 .. code:: c
 
-   can_dev_configure_tx(&can0);
-   can_dev_send(&can0, id, dlc, data);
-   /* Wait for STATUS_TX_DONE */
-   while (!can_dev_tx_done(&can0)) ;
-   can_dev_clear_tx_done(&can0);   /* W1C */
+   MB_CONFIG = 0x05;                /* TX | ACTIVE */
+   MB_ID = 0x1A5;
+   MB_DLC = 4;
+   MB_DATA_LO = 0xCAFEBABE;         /* triggers TX */
+   while (!(STATUS & 0x10)) {}      /* wait for TX_DONE */
+   STATUS = 0x10;                   /* clear TX_DONE (W1C) */
 
 SocketCAN bridge drops frames
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1379,10 +1399,9 @@ or MSIM frames do not appear with ``candump``.
 
 **Possible causes and fixes:**
 
-1. *Missing ``set nondet true``.*  The ``dsocketcan`` device uses a
-   blocking socket read that is incompatible with deterministic mode.
-   Start MSIM with ``-n`` or run ``set nondet true`` before adding the
-   bridge.
+1. *Missing ``-n`` option.*  The ``dsocketcan`` device receives frames at
+   times that depend on the host, so MSIM does not add the device unless it
+   is started with ``-n``.
 
 2. *Interface is down.*  Run ``ip link show vcan0`` and check the state.
    Bring it up with ``sudo ip link set up vcan0``.
@@ -1410,15 +1429,22 @@ Loopback test fails (no frame received after TX)
 **Symptom:** In loopback mode the kernel sends a frame but STATUS never
 shows RX_AVAIL.
 
-**Fix:** Loopback requires ``MASTER_LOOPBACK`` (bit 2) set alongside
-``MASTER_ENABLE``.  After ``can_dev_reset(&can0, true)``, the mailbox
-must also be in TX mode:
+**Fix:** Loopback requires ``MASTER_LOOPBACK`` (bit 3) set alongside
+``MASTER_ENABLE``.  The mailbox must also be in TX mode when sending the
+frame.  To read the received frame from the same mailbox, switch the
+mailbox to RX mode:
 
 .. code:: c
 
-   can_dev_reset(&can0, true);        /* MASTER_ENABLE | MASTER_LOOPBACK */
-   can_dev_configure_tx(&can0);       /* MB_CONFIG = TX | ACTIVE */
-   can_dev_send(&can0, 0x42, 4, 0);   /* triggers loopback → RX */
+   MASTER = 0x02;                   /* RESET */
+   MASTER = 0x09;                   /* ENABLE | LOOPBACK */
+   MB_CONFIG = 0x05;                /* TX | ACTIVE */
+   MB_ID = 0x42;
+   MB_DLC = 4;
+   MB_DATA_LO = 0xCAFEBABE;         /* triggers TX and loopback to RX */
+   MB_CONFIG = 0x06;                /* RX | ACTIVE */
+   while (!(STATUS & 0x08)) {}      /* wait for RX_AVAIL */
+   uint32_t data = MB_DATA_LO;
 
 Interactive debugging with MSIM commands
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

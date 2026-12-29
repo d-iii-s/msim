@@ -1082,13 +1082,12 @@ Three operating modes are available:
 ``passive``
    The node silently receives frames and counts them.
 ``echo``
-   Every received frame is immediately retransmitted onto the bus.
+   Every received frame is immediately retransmitted onto the bus, except
+   echoes from other nodes.
    Since the echo node is a different bus participant, the original sender
    sees the echoed frame as an incoming RX frame.
 ``periodic``
-   A fixed frame is transmitted at regular intervals (every *period*
-   ``step4k`` ticks, where one ``step4k`` tick equals 4096 simulation
-   cycles).
+   A fixed frame is transmitted at regular intervals.
 
 Initialization parameters: ``bus`` ``[mode]`` ``[id data_lo dlc period]``
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1104,7 +1103,8 @@ Initialization parameters: ``bus`` ``[mode]`` ``[id data_lo dlc period]``
 ``dlc``
    (periodic only) Data length code (0–8).
 ``period``
-   (periodic only) Transmission interval in ``step4k`` ticks.
+   (periodic only) Transmission interval in units of 4096 simulation cycles,
+   at least 1.
 
 Commands
 ^^^^^^^^
@@ -1123,7 +1123,7 @@ Add an echo node that mirrors every frame back onto the bus:
 
    [msim] add dvcan echo0 default echo
 
-Add a virtual sensor that sends a frame every 10 ``step4k`` ticks:
+Add a virtual sensor that sends a frame every 40960 simulation cycles:
 
 .. code:: msim
 

@@ -134,6 +134,19 @@ static inline uint32_t can_frame_get_data32(const can_frame_t *frame,
 }
 
 /**
+ * Set the payload bytes beyond the length of the frame to zero.
+ *
+ * Receivers can copy all 8 bytes, but a real bus does not transfer the
+ * unused ones.
+ */
+static inline void can_frame_clear_unused_data(can_frame_t *frame)
+{
+    for (unsigned int i = frame->dlc; i < CAN_MAX_DLC; i++) {
+        frame->data[i] = 0;
+    }
+}
+
+/**
  * Get an existing bus by name or create a new one.
  *
  * @param name  Human-readable bus name (e.g. "default").
@@ -174,6 +187,20 @@ extern void can_bus_unregister(can_bus_t *bus, can_bus_node_t *node);
  * @param frame   Frame to broadcast.
  */
 extern void can_bus_transmit(can_bus_t *bus, can_bus_node_t *sender,
+        const can_frame_t *frame);
+
+/**
+ * Send a received frame back to every OTHER node on the bus.
+ *
+ * Only call this function from the callback for received frames. Echoes from
+ * other nodes are not sent back, so several echo nodes can use the same bus.
+ *
+ * @param bus     Bus to transmit on.
+ * @param sender  The node that sends the echo (excluded from delivery).
+ * @param frame   The received frame.
+ * @return        True if the frame was sent back; false if it is an echo.
+ */
+extern bool can_bus_echo(can_bus_t *bus, can_bus_node_t *sender,
         const can_frame_t *frame);
 
 /**

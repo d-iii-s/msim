@@ -13,20 +13,20 @@
  *  Modes:
  *    PASSIVE  – count frames, do nothing else
  *    ECHO     – retransmit every received frame back (different node, so the
- *               sender sees it as an incoming frame)
- *    PERIODIC – transmit a fixed frame every <period_4k> step4k ticks
+ *               sender sees it as an incoming frame), except echoes from
+ *               other nodes
+ *    PERIODIC – transmit a fixed frame every <period_4k> * 4096 cycles
  *
  */
 
 #include <inttypes.h>
 #include <stdbool.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "../assert.h"
 #include "../fault.h"
 #include "../parser.h"
-#include "../text.h"
 #include "../utils.h"
 #include "can_bus.h"
 #include "device.h"
@@ -47,8 +47,8 @@ typedef struct {
 
     /* Periodic-mode parameters */
     can_frame_t tx_frame; /**< Frame to send periodically */
-    unsigned int period_4k; /**< Inter-transmission interval (4K steps) */
-    unsigned int counter_4k; /**< Remaining 4K steps until next TX */
+    uint32_t period_4k; /**< Inter-transmission interval (4K steps) */
+    uint32_t counter_4k; /**< Remaining 4K steps until next TX */
 
     /* Statistics */
     uint64_t rx_count;
@@ -83,12 +83,8 @@ static void dvcan_rx_callback(void *ctx, const can_frame_t *frame)
     data->rx_count++;
     dvcan_log_frame(data, "RX", frame);
 
-    if (data->mode == DVCAN_ECHO) {
-        //
-        // Retransmit the frame; this node is the sender, so other nodes
-        // (including the original sender) will receive it.
-        //
-        can_bus_transmit(data->bus, &data->bus_node, frame);
+    if (data->mode == DVCAN_ECHO
+            && can_bus_echo(data->bus, &data->bus_node, frame)) {
         data->tx_count++;
         dvcan_log_frame(data, "TX", frame);
     }
@@ -103,8 +99,8 @@ static void dvcan_step4k(device_t *dev)
         return;
     }
 
+    data->counter_4k--;
     if (data->counter_4k > 0) {
-        data->counter_4k--;
         return;
     }
 
@@ -113,6 +109,63 @@ static void dvcan_step4k(device_t *dev)
     data->tx_count++;
     dvcan_log_frame(data, "TX", &data->tx_frame);
     data->counter_4k = data->period_4k;
+}
+
+/**
+ * Read a 32-bit number from the parameters and move to the next parameter.
+ * Reports an error if there is no such number.
+ */
+static bool dvcan_parm_uint32_next(token_t **parm, const char *description,
+        uint32_t *value)
+{
+    if (parm_type(*parm) != tt_uint) {
+        error("dvcan: expected %s", description);
+        return false;
+    }
+
+    uint64_t number = parm_uint_next(parm);
+    if (number > UINT32_MAX) {
+        error("dvcan: %s does not fit in 32 bits", description);
+        return false;
+    }
+
+    *value = (uint32_t) number;
+    return true;
+}
+
+/**
+ * Read the parameters <id> <data_lo> <dlc> and move to the next parameter.
+ * Reports an error if they do not describe a valid frame.
+ */
+static bool dvcan_parm_frame_next(token_t **parm, can_frame_t *frame)
+{
+    uint32_t id;
+    uint32_t data_lo;
+    uint32_t dlc;
+
+    if (!dvcan_parm_uint32_next(parm, "frame ID", &id)
+            || !dvcan_parm_uint32_next(parm, "lower 4 data bytes", &data_lo)
+            || !dvcan_parm_uint32_next(parm, "DLC", &dlc)) {
+        return false;
+    }
+
+    memset(frame, 0, sizeof(*frame));
+
+    // The frame only contains the valid bits of the identifier.
+    can_frame_set_id_with_flags(frame, id & ~CAN_FRAME_ERR);
+    if (can_frame_get_id_with_flags(frame) != id) {
+        error("dvcan: frame ID %#x out of range (set bit 31 for an extended frame)", id);
+        return false;
+    }
+
+    if (dlc > CAN_MAX_DLC) {
+        error("dvcan: DLC out of range 0..%u", CAN_MAX_DLC);
+        return false;
+    }
+
+    frame->dlc = (uint8_t) dlc;
+    can_frame_set_data32(frame, 0, data_lo);
+    return true;
 }
 
 static bool dvcan_init(token_t *parm, device_t *dev)
@@ -131,7 +184,7 @@ static bool dvcan_init(token_t *parm, device_t *dev)
     // Mode string
     dvcan_mode_t mode = DVCAN_PASSIVE;
     can_frame_t tx_frame;
-    unsigned int period_4k = 100;
+    uint32_t period_4k = 100;
 
     memset(&tx_frame, 0, sizeof(tx_frame));
 
@@ -146,34 +199,17 @@ static bool dvcan_init(token_t *parm, device_t *dev)
         } else if (strcmp(mode_str, "periodic") == 0) {
             mode = DVCAN_PERIODIC;
 
-            // <id> <data_lo> <dlc> <period_4k>
-            if (parm_type(parm) != tt_uint) {
-                error("dvcan periodic: expected frame ID");
+            if (!dvcan_parm_frame_next(&parm, &tx_frame)
+                    || !dvcan_parm_uint32_next(&parm, "period", &period_4k)) {
                 return false;
             }
-            uint64_t raw_id = parm_uint_next(&parm);
 
-            if (parm_type(parm) != tt_uint) {
-                error("dvcan periodic: expected data_lo");
+            if (period_4k == 0) {
+                error("dvcan: period must not be 0");
                 return false;
             }
-            uint64_t data_lo = parm_uint_next(&parm);
 
-            if (parm_type(parm) != tt_uint) {
-                error("dvcan periodic: expected DLC");
-                return false;
-            }
-            uint64_t dlc = parm_uint_next(&parm);
-
-            if (parm_type(parm) != tt_uint) {
-                error("dvcan periodic: expected period_4k");
-                return false;
-            }
-            period_4k = (unsigned int) parm_uint_next(&parm);
-
-            can_frame_set_id_with_flags(&tx_frame, (uint32_t) raw_id & ~CAN_FRAME_ERR);
-            tx_frame.dlc = (uint8_t) (dlc > CAN_MAX_DLC ? CAN_MAX_DLC : dlc);
-            can_frame_set_data32(&tx_frame, 0, (uint32_t) data_lo);
+            can_frame_clear_unused_data(&tx_frame);
         } else {
             error("dvcan: unknown mode \"%s\" (passive|echo|periodic)", mode_str);
             return false;
@@ -230,7 +266,7 @@ static bool dvcan_log(token_t *parm, device_t *dev)
  *
  * Examples (from MSIM interactive console or script):
  *   dvcan0 send 0x100 0xDEADBEEF 4
- *   dvcan0 send 0x1FFFFFFF 0x12345678 8 0xAABBCCDD
+ *   dvcan0 send 0x9FFFFFFF 0x12345678 8 0xAABBCCDD
  */
 static bool dvcan_send(token_t *parm, device_t *dev)
 {
@@ -240,38 +276,22 @@ static bool dvcan_send(token_t *parm, device_t *dev)
     // Note: cmd_run_by_parm already stripped the command name token
     // before calling us, so parm starts directly at the first argument.
     //
-    if (parm_type(parm) != tt_uint) {
-        error("dvcan send: expected frame ID (e.g. 0x100)");
+    can_frame_t frame;
+    if (!dvcan_parm_frame_next(&parm, &frame)) {
         return false;
     }
-    uint64_t raw_id = parm_uint_next(&parm);
-
-    if (parm_type(parm) != tt_uint) {
-        error("dvcan send: expected data_lo (lower 4 bytes as uint32)");
-        return false;
-    }
-    uint64_t data_lo = parm_uint_next(&parm);
-
-    if (parm_type(parm) != tt_uint) {
-        error("dvcan send: expected DLC (0-8)");
-        return false;
-    }
-    uint64_t dlc = parm_uint_next(&parm);
 
     // Optional upper 4 bytes for 8-byte frames
-    uint64_t data_hi = 0;
     if (parm_type(parm) == tt_uint) {
-        data_hi = parm_uint_next(&parm);
+        uint32_t data_hi;
+        if (!dvcan_parm_uint32_next(&parm, "upper 4 data bytes", &data_hi)) {
+            return false;
+        }
+
+        can_frame_set_data32(&frame, 1, data_hi);
     }
 
-    can_frame_t frame;
-    memset(&frame, 0, sizeof(frame));
-
-    can_frame_set_id_with_flags(&frame, (uint32_t) raw_id & ~CAN_FRAME_ERR);
-    frame.dlc = (uint8_t) (dlc > CAN_MAX_DLC ? CAN_MAX_DLC : dlc);
-
-    can_frame_set_data32(&frame, 0, (uint32_t) data_lo);
-    can_frame_set_data32(&frame, 1, (uint32_t) data_hi);
+    can_frame_clear_unused_data(&frame);
 
     can_bus_transmit(data->bus, &data->bus_node, &frame);
     data->tx_count++;
@@ -337,7 +357,7 @@ static cmd_t dvcan_cmds[] = {
             "  data_hi - upper 4 data bytes (optional, for DLC > 4)\n"
             "Examples:\n"
             "  dvcan0 send 0x100 0xDEADBEEF 4\n"
-            "  dvcan0 send 0x1FFFFFFF 0x12345678 8 0xAABBCCDD",
+            "  dvcan0 send 0x9FFFFFFF 0x12345678 8 0xAABBCCDD",
             REQ INT "id/frame ID" NEXT
                     REQ INT "data_lo/lower 4 bytes" NEXT
                             REQ INT "dlc/DLC (0-8)" NEXT

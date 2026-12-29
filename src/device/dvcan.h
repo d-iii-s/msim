@@ -11,7 +11,8 @@
  *
  *  Three operating modes:
  *    passive  – silently count received frames (default)
- *    echo     – retransmit every received frame back onto the bus
+ *    echo     – retransmit every received frame back onto the bus, except
+ *               echoes from other nodes
  *    periodic – transmit a fixed frame every <period> 4K-cycle ticks
  *
  *  MSIM configuration syntax:

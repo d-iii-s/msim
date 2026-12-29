@@ -1,0 +1,8 @@
+Virtual CAN node "receiver" on bus "default" mode=passive
+Virtual CAN node "sender" on bus "default" mode=periodic
+Frame logging enabled for "receiver"
+[default:RX] ID=0x100 DLC=1 flags= data=00000011
+[default:RX] ID=0x100 DLC=1 flags= data=00000011
+<msim> Alert: XHLT: Machine halt
+
+Cycles: 26633

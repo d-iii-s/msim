@@ -29,6 +29,7 @@ struct can_bus {
     unsigned int node_count; /**< Number of registered nodes */
     uint64_t tx_frames; /**< Total frames transmitted on this bus */
     uint64_t dropped_frames; /**< Frames dropped (e.g. full RX queue) */
+    bool echoing; /**< The bus is delivering an echo */
 };
 
 /** Global list of all named can_bus_t instances */
@@ -88,6 +89,7 @@ can_bus_t *can_bus_get_or_create(const char *name)
     bus->node_count = 0;
     bus->tx_frames = 0;
     bus->dropped_frames = 0;
+    bus->echoing = false;
     item_init(&bus->item);
     list_append(&bus_list, &bus->item);
 
@@ -136,6 +138,21 @@ void can_bus_transmit(can_bus_t *bus, can_bus_node_t *sender,
         const can_frame_t *frame)
 {
     can_bus_deliver(bus, sender, frame);
+}
+
+bool can_bus_echo(can_bus_t *bus, can_bus_node_t *sender,
+        const can_frame_t *frame)
+{
+    if (bus->echoing) {
+        return false;
+    }
+
+    // The other nodes receive the frame before can_bus_transmit() returns.
+    bus->echoing = true;
+    can_bus_transmit(bus, sender, frame);
+    bus->echoing = false;
+
+    return true;
 }
 
 void can_bus_transmit_loopback(can_bus_t *bus, const can_frame_t *frame)

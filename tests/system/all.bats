@@ -61,12 +61,32 @@ load "common"
      msim_run_sys "images/can__dcan_shared_bus__sys"
 }
 
+@test "SYSTEM: can/dvcan-dlc-out-of-range" {
+     exit_success=false msim_run_sys "images/can__dvcan_dlc_out_of_range__sys"
+}
+
 @test "SYSTEM: can/dvcan-echo" {
      msim_run_sys "images/can__dvcan_echo__sys"
 }
 
+@test "SYSTEM: can/dvcan-echo-nodes" {
+     msim_run_sys "images/can__dvcan_echo_nodes__sys"
+}
+
+@test "SYSTEM: can/dvcan-id-out-of-range" {
+     exit_success=false msim_run_sys "images/can__dvcan_id_out_of_range__sys"
+}
+
 @test "SYSTEM: can/dvcan-passive" {
      msim_run_sys "images/can__dvcan_passive__sys"
+}
+
+@test "MIPS 32: can/dvcan-period" {
+    msim_run_code "images/can__dvcan_period__mips32"
+}
+
+@test "SYSTEM: can/dvcan-period-zero" {
+     exit_success=false msim_run_sys "images/can__dvcan_period_zero__sys"
 }
 
 @test "SYSTEM: can/dvcan-periodic" {
@@ -79,6 +99,10 @@ load "common"
 
 @test "MIPS 32: can/loopback" {
     msim_run_code "images/can__loopback__mips32"
+}
+
+@test "SYSTEM: can/virtual-nodes" {
+     msim_run_sys "images/can__virtual_nodes__sys"
 }
 
 @test "MIPS 32: dnomem/break" {

@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Fixed inconsistent prompt printing between GNU readline and BSD editline (libedit) and fixed history initialization. (see #108, @MatusJurcak)
 * Clarify documentation about DMA register in `ddisk` (@vhotspur)
 * Return the current time when reading `dtime` using a 64-bit access (see #120, @lbulej)
+* Use the correct bits of `mcounteren` and `scounteren` when a RISC-V program reads a counter in the supervisor or user mode (see #124, @lbulej)
 * Fixed missing `"ax"` on executable sections in kernel tutorial (@vhotspur)
 
 ### Added

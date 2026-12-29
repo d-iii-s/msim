@@ -97,6 +97,10 @@ load "common"
     msim_run_code "images/riscv32__branches__riscv32"
 }
 
+@test "RISC-V 32: riscv32/counter-enable" {
+    msim_run_code "images/riscv32__counter_enable__riscv32"
+}
+
 @test "RISC-V 32: riscv32/exc-delegated" {
     msim_run_code "images/riscv32__exc_delegated__riscv32"
 }

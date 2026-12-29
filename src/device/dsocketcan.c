@@ -16,6 +16,17 @@
  *  Incoming SocketCAN frames are read during the step4k periodic callback
  *  (non-blocking recv) to avoid threading complexity.
  *
+ *  Each callback transfers at most one frame to the MSIM bus. The remaining
+ *  frames wait in the socket. Transferring many frames at once would be too
+ *  fast for a program to read them, so the controller would lose some of the
+ *  frames. This happens for example with ISO-TP messages, when the receiver
+ *  requests a separation time of 0.
+ *
+ *  The simulation can be slower than real time and a virtual interface does
+ *  not limit the speed of the sender, so many frames may need to wait in the
+ *  socket. When the receive buffer is full, the kernel discards new frames
+ *  without reporting an error.
+ *
  *  On non-Linux platforms the device exists but init always fails gracefully.
  *
  */
@@ -26,10 +37,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "../assert.h"
 #include "../fault.h"
 #include "../parser.h"
-#include "../text.h"
 #include "../utils.h"
 #include "can_bus.h"
 #include "device.h"
@@ -48,6 +57,14 @@
 #include <sys/types.h>
 
 #endif /* __linux__ */
+
+/**
+ * Requested size of the socket receive buffer in bytes. Each waiting frame
+ * takes about 1 KiB including kernel data structures, so the default size is
+ * only sufficient for about 250 frames. The kernel limits the requested size to
+ * net.core.rmem_max and then doubles it.
+ */
+#define DSOCKETCAN_RECEIVE_BUFFER_SIZE (2 * 1024 * 1024)
 
 typedef struct {
     char *iface_name; /**< SocketCAN interface (e.g. "vcan0") */
@@ -82,6 +99,8 @@ static void dsocketcan_rx_callback(void *ctx, const can_frame_t *frame)
     ssize_t sent = write(data->sock_fd, &cf, sizeof(cf));
     if (sent == sizeof(cf)) {
         data->tx_count++;
+    } else {
+        can_bus_count_dropped_frame(data->bus);
     }
 #else
     (void) ctx;
@@ -89,7 +108,7 @@ static void dsocketcan_rx_callback(void *ctx, const can_frame_t *frame)
 #endif
 }
 
-/** Transfer waiting frames from the SocketCAN interface to the MSIM bus. */
+/** Transfer the next frame from the SocketCAN interface to the MSIM bus. */
 static void dsocketcan_step4k(device_t *dev)
 {
 #ifdef __linux__
@@ -100,26 +119,79 @@ static void dsocketcan_step4k(device_t *dev)
     }
 
     struct can_frame cf;
-    ssize_t nbytes;
-
-    // Drain all pending frames this tick
-    while ((nbytes = recv(data->sock_fd, &cf, sizeof(cf), MSG_DONTWAIT)) > 0) {
-        if ((size_t) nbytes < sizeof(cf)) {
-            break;
-        }
-
-        can_frame_t frame;
-        can_frame_set_id_with_flags(&frame, cf.can_id);
-        frame.dlc = (cf.can_dlc <= CAN_MAX_DLC) ? cf.can_dlc : CAN_MAX_DLC;
-        memcpy(frame.data, cf.data, frame.dlc);
-
-        can_bus_transmit(data->bus, &data->bus_node, &frame);
-        data->rx_count++;
+    ssize_t nbytes = recv(data->sock_fd, &cf, sizeof(cf), MSG_DONTWAIT);
+    if (nbytes != sizeof(cf)) {
+        return;
     }
+
+    //
+    // Receivers copy the whole data field, so bytes beyond the length of the
+    // frame must be zero.
+    //
+    can_frame_t frame;
+    memset(&frame, 0, sizeof(frame));
+    can_frame_set_id_with_flags(&frame, cf.can_id);
+    frame.dlc = (cf.can_dlc <= CAN_MAX_DLC) ? cf.can_dlc : CAN_MAX_DLC;
+    memcpy(frame.data, cf.data, frame.dlc);
+
+    can_bus_transmit(data->bus, &data->bus_node, &frame);
+    data->rx_count++;
 #else
     (void) dev;
 #endif
 }
+
+#ifdef __linux__
+
+/** Open a socket for the given interface. Returns -1 after reporting an error. */
+static int dsocketcan_open(const char *iface)
+{
+    int sock = socket(PF_CAN, SOCK_RAW, CAN_RAW);
+    if (sock < 0) {
+        error("dsocketcan: socket() failed: %s", strerror(errno));
+        return -1;
+    }
+
+    int const receive_buffer_size = DSOCKETCAN_RECEIVE_BUFFER_SIZE;
+    int const sockopt_error = setsockopt(
+            sock, SOL_SOCKET, SO_RCVBUF,
+            &receive_buffer_size, sizeof(receive_buffer_size));
+
+    // Continue after an error, because the bridge can use a smaller buffer
+    if (sockopt_error != 0) {
+        alert("dsocketcan: cannot set the receive buffer size: %s", strerror(errno));
+    }
+
+    struct ifreq ifr;
+    memset(&ifr, 0, sizeof(ifr));
+    strncpy(ifr.ifr_name, iface, IFNAMSIZ - 1);
+
+    if (ioctl(sock, SIOCGIFINDEX, &ifr) < 0) {
+        error("dsocketcan: interface \"%s\" not found: %s",
+                iface, strerror(errno));
+        close(sock);
+        return -1;
+    }
+
+    struct sockaddr_can saddr;
+    memset(&saddr, 0, sizeof(saddr));
+    saddr.can_family = AF_CAN;
+    saddr.can_ifindex = ifr.ifr_ifindex;
+
+    if (bind(sock, (struct sockaddr *) &saddr, sizeof(saddr)) < 0) {
+        error("dsocketcan: bind() failed: %s", strerror(errno));
+        close(sock);
+        return -1;
+    }
+
+    // Set non-blocking so step4k's recv doesn't stall the simulator
+    int flags = fcntl(sock, F_GETFL, 0);
+    fcntl(sock, F_SETFL, flags | O_NONBLOCK);
+
+    return sock;
+}
+
+#endif /* __linux__ */
 
 static bool dsocketcan_init(token_t *parm, device_t *dev)
 {
@@ -138,6 +210,13 @@ static bool dsocketcan_init(token_t *parm, device_t *dev)
         bus_name = parm_str(parm);
     }
 
+#ifdef __linux__
+    int sock = dsocketcan_open(iface);
+    if (sock < 0) {
+        return false;
+    }
+#endif
+
     dsocketcan_data_t *data = safe_malloc_t(dsocketcan_data_t);
     dev->data = data;
 
@@ -148,52 +227,6 @@ static bool dsocketcan_init(token_t *parm, device_t *dev)
     data->rx_count = 0;
 
 #ifdef __linux__
-    data->sock_fd = -1;
-
-    int sock = socket(PF_CAN, SOCK_RAW, CAN_RAW);
-    if (sock < 0) {
-        error("dsocketcan: socket() failed: %s", strerror(errno));
-        can_bus_unregister(data->bus, &data->bus_node);
-        safe_free(data->iface_name);
-        safe_free(data);
-        dev->data = NULL;
-        return false;
-    }
-
-    struct ifreq ifr;
-    memset(&ifr, 0, sizeof(ifr));
-    strncpy(ifr.ifr_name, iface, IFNAMSIZ - 1);
-
-    if (ioctl(sock, SIOCGIFINDEX, &ifr) < 0) {
-        error("dsocketcan: interface \"%s\" not found: %s",
-                iface, strerror(errno));
-        close(sock);
-        can_bus_unregister(data->bus, &data->bus_node);
-        safe_free(data->iface_name);
-        safe_free(data);
-        dev->data = NULL;
-        return false;
-    }
-
-    struct sockaddr_can saddr;
-    memset(&saddr, 0, sizeof(saddr));
-    saddr.can_family = AF_CAN;
-    saddr.can_ifindex = ifr.ifr_ifindex;
-
-    if (bind(sock, (struct sockaddr *) &saddr, sizeof(saddr)) < 0) {
-        error("dsocketcan: bind() failed: %s", strerror(errno));
-        close(sock);
-        can_bus_unregister(data->bus, &data->bus_node);
-        safe_free(data->iface_name);
-        safe_free(data);
-        dev->data = NULL;
-        return false;
-    }
-
-    // Set non-blocking so step4k's recv doesn't stall the simulator
-    int flags = fcntl(sock, F_GETFL, 0);
-    fcntl(sock, F_SETFL, flags | O_NONBLOCK);
-
     data->sock_fd = sock;
 
     printf("SocketCAN bridge \"%s\" connected to %s on bus \"%s\"\n",

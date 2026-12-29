@@ -1034,6 +1034,10 @@ This enables communication with external CAN tools (``candump``,
 This device is only available on Linux and requires non-deterministic mode
 (``-n`` flag or ``set nondet true``).
 
+The bridge limits the rate of frames from the interface, so that a simulated
+program has time to read each frame. The limit is one frame in 4096 simulation
+cycles, and the remaining frames wait in the socket.
+
 Initialization parameters: ``interface`` ``[bus]``
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -1389,6 +1393,16 @@ or MSIM frames do not appear with ``candump``.
 4. *Permission denied.*  SocketCAN sockets require the user to have
    ``CAP_NET_RAW`` capability or the interface must be accessible.  Try
    running MSIM with ``sudo`` for testing, or adjust udev rules.
+
+5. *Too many waiting frames.*  When the simulation is slower than the sender,
+   frames wait in the socket, and the Linux kernel discards new frames when
+   the receive buffer is full.  MSIM requests a buffer of 2 MiB, but the
+   kernel limits the size.  To raise the limit, run
+   ``sudo sysctl -w net.core.rmem_max=2097152`` before starting MSIM.
+
+6. *Interface not accepting frames.*  Frames from MSIM that the interface
+   does not accept are included in the number of dropped frames, which the
+   ``stat`` command of ``dcan`` displays for each bus.
 
 Loopback test fails (no frame received after TX)
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

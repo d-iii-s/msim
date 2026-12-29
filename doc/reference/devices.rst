@@ -945,10 +945,10 @@ Registers
 
    - bit 0 (ENABLE): enable the controller
    - bit 1 (RESET): reset the controller; clears all state
-   - bit 2 (INT_ENABLE): enable RX interrupt generation
+   - bit 2 (INT_ENABLE): assert the interrupt while INT_PENDING is set in STATUS
    - bit 3 (LOOPBACK): enable loopback mode (TX frames are also delivered to own RX queue)
    "
-   "+0x04",4,STATUS,read,"Status register (write-1-to-clear).
+   "+0x04",4,STATUS,read,"Status register.
 
    - bit 0 (BUSY): controller is processing a reset
    - bit 1 (ERROR): an error occurred
@@ -956,18 +956,20 @@ Registers
    - bit 3 (RX_AVAIL): one or more received frames are queued
    - bit 4 (TX_DONE): last transmission completed successfully
    "
-   ,,,write,"Writing a 1 to any bit clears it (W1C)."
+   ,,,write,"Writing a 1 to INT_PENDING or TX_DONE clears the bit (W1C).  The other bits are read-only."
    "+0x08",4,MB_CONFIG,read/write,"Mailbox configuration.
 
    - bit 0 (TX): mailbox is configured for transmission
    - bit 1 (RX): mailbox is configured for reception
    - bit 2 (ACTIVE): mailbox is active
    "
-   "+0x0C",4,MB_DATA_LO,read,"In TX mode: returns the last written TX value.  In RX mode: dequeues the head frame from the RX queue and returns its low 4 data bytes."
+   "+0x0C",4,MB_DATA_LO,read,"In TX mode: returns the last written TX value.  In RX mode: dequeues the head frame from the RX queue and returns its low 4 data bytes, undefined if the queue is empty."
    ,,,write,"In TX mode with ACTIVE set: writing this register triggers frame transmission onto the bus."
-   "+0x10",4,MB_DATA_HI,read/write,"High 32 bits of frame data (bytes 4–7)."
-   "+0x14",4,MB_ID,read/write,"CAN frame identifier.  Standard 11-bit IDs use bits 10:0.  Set bit 31 (EFF) for 29-bit extended frames.  Set bit 30 (RTR) for remote transmission requests."
-   "+0x18",4,MB_DLC,read/write,"Data length code (0–8)."
+   "+0x10",4,MB_DATA_HI,read/write,"High 32 bits of frame data (bytes 4–7).  In TX mode: write before MB_DATA_LO.  In RX mode: valid for the frame returned by the last read of MB_DATA_LO, so read MB_DATA_LO first."
+   "+0x14",4,MB_ID,read,"In TX mode: returns the last written value.  In RX mode: returns the identifier of the first frame in the RX queue, undefined if the queue is empty."
+   ,,,write,"Identifier of the frame to send.  Standard 11-bit IDs use bits 10:0.  Set bit 31 (EFF) for 29-bit extended frames.  Set bit 30 (RTR) for remote transmission requests."
+   "+0x18",4,MB_DLC,read,"In TX mode: returns the last written value.  In RX mode: returns the data length code of the first frame in the RX queue, undefined if the queue is empty."
+   ,,,write,"Data length code (0–8) of the frame to send."
    "+0x1C",4,MB_FILTER,read/write,"RX ID filter value.  Only frames where ``(frame_id & MB_FMASK) == (MB_FILTER & MB_FMASK)`` are accepted into the RX queue."
    "+0x20",4,MB_FMASK,read/write,"RX ID filter mask.  Each set bit selects a bit position that must match between the incoming frame ID and MB_FILTER.  Set to 0x7FF for exact 11-bit match, or 0 to accept all frames (default)."
    "+0x24",4,MB_SELECT,read/write,"Active mailbox selector (0–3).  All mailbox register accesses (MB_CONFIG through MB_FMASK) operate on the selected mailbox.  Each mailbox has independent config, data, ID, DLC, filter, and RX queue.  Defaults to 0.  Writes of values >= 4 are ignored."
@@ -1345,8 +1347,8 @@ Frames arrive but data is wrong
    little-endian: ``data[0] | (data[1]<<8) | (data[2]<<16) | (data[3]<<24)``.
    The high word is in ``MB_DATA_HI`` (offset +0x10).
 
-3. *DLC too small.*  If the sender set DLC < 4, bytes beyond DLC are
-   undefined.  Check ``MB_DLC`` after receiving.
+3. *DLC too small.*  Only the first DLC bytes of the data are valid.
+   Check ``MB_LAST_DLC`` (offset +0x30) after reading ``MB_DATA_LO``.
 
 TX_DONE never set
 ^^^^^^^^^^^^^^^^^

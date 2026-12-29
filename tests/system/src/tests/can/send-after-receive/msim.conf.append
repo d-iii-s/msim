@@ -1,0 +1,2 @@
+add dcan can0 0x10001000 2
+add dcan can1 0x10002000 3

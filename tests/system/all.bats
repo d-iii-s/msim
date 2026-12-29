@@ -33,6 +33,10 @@ load "common"
     msim_run_code "images/basic__tracing__riscv32"
 }
 
+@test "MIPS 32: can/acknowledge-receive" {
+    msim_run_code "images/can__acknowledge_receive__mips32"
+}
+
 @test "SYSTEM: can/dcan-create" {
      msim_run_sys "images/can__dcan_create__sys"
 }
@@ -51,6 +55,10 @@ load "common"
 
 @test "SYSTEM: can/dcan-missing-interrupt" {
      exit_success=false msim_run_sys "images/can__dcan_missing_interrupt__sys"
+}
+
+@test "SYSTEM: can/dcan-receive-order" {
+     msim_run_sys "images/can__dcan_receive_order__sys"
 }
 
 @test "SYSTEM: can/dcan-separate-buses" {
@@ -97,8 +105,20 @@ load "common"
      exit_success=false msim_run_sys "images/can__dvcan_unknown_mode__sys"
 }
 
+@test "MIPS 32: can/interrupt-enable" {
+    msim_run_code "images/can__interrupt_enable__mips32"
+}
+
 @test "MIPS 32: can/loopback" {
     msim_run_code "images/can__loopback__mips32"
+}
+
+@test "MIPS 32: can/send-after-receive" {
+    msim_run_code "images/can__send_after_receive__mips32"
+}
+
+@test "MIPS 32: can/short-frame" {
+    msim_run_code "images/can__short_frame__mips32"
 }
 
 @test "SYSTEM: can/virtual-nodes" {
